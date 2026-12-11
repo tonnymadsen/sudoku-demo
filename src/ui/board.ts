@@ -26,7 +26,7 @@ export function createBoard(onSelect: (cell: number) => void): Board {
     const button = document.createElement('button')
     button.type = 'button'
     button.className = 'cell'
-    button.tabIndex = -1
+    button.tabIndex = i === 0 ? 0 : -1
     button.dataset.i = String(i)
     button.dataset.r = String(ROW[i])
     button.dataset.c = String(COL[i])
@@ -53,6 +53,7 @@ export function createBoard(onSelect: (cell: number) => void): Board {
   function render(s: GameState): void {
     const conflicts = findConflicts(s.values)
     const sel = s.selected
+    const wrong = new Set(s.checked)
     const hint = s.hint ? hintCells(s.hint) : null
     const hintPattern = new Set(hint?.pattern)
     const hintRegion = new Set(hint?.region)
@@ -69,6 +70,7 @@ export function createBoard(onSelect: (cell: number) => void): Board {
       cl.toggle('peer', sel !== null && sel !== i && sharesUnit(i, sel))
       cl.toggle('same', selValue !== 0 && v === selValue && sel !== i)
       cl.toggle('conflict', conflicts[i] === 1)
+      cl.toggle('wrong', wrong.has(i))
       cl.toggle('hint-region', hintRegion.has(i))
       cl.toggle('hint-target', hintTargets.has(i))
       cl.toggle('hint-pattern', hintPattern.has(i))
@@ -77,8 +79,13 @@ export function createBoard(onSelect: (cell: number) => void): Board {
       if (!view.notes.hidden) {
         for (let d = 0; d < 9; d++) view.noteDigits[d]!.textContent = mask & (1 << d) ? String(d + 1) : ''
       }
-      view.button.setAttribute('aria-label', label(i, v, given, mask, conflicts[i] === 1))
+      view.button.setAttribute('aria-label', label(i, v, given, mask, conflicts[i] === 1) + (wrong.has(i) ? ', marked wrong' : ''))
+      view.button.tabIndex = i === (sel ?? 0) ? 0 : -1
       view.button.setAttribute('aria-pressed', String(sel === i))
+    }
+    // Keep keyboard focus on the selected cell so screen readers announce it.
+    if (sel !== null && element.contains(document.activeElement) && document.activeElement !== cells[sel]!.button) {
+      cells[sel]!.button.focus({ preventScroll: true })
     }
   }
 

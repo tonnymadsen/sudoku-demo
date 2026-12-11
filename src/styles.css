@@ -1,47 +1,31 @@
+/* Colours are light-dark(light, dark). color-scheme follows the system unless data-theme forces it. */
 :root {
   color-scheme: light dark;
-  --bg: #f6f5f1;
-  --surface: #ffffff;
-  --fg: #1d2433;
-  --muted: #667085;
-  --line: #c8ccd6;
-  --box: #1d2433;
-  --peer: #e9eff9;
-  --same: #cfdffc;
-  --sel: #a9c6ff;
-  --user: #2a5bd7;
-  --bad: #c62839;
-  --bad-bg: #fde2e4;
-  --accent: #2a5bd7;
-  --on-accent: #ffffff;
-  --hint-region: #eef3ff;
-  --hint-target: #ffe7a8;
-  --btn: #ffffff;
-  --btn-border: #c8ccd6;
+  --bg: light-dark(#f6f5f1, #12151c);
+  --surface: light-dark(#ffffff, #1a1f2a);
+  --fg: light-dark(#1d2433, #e6e9f0);
+  --muted: light-dark(#667085, #9aa3b5);
+  --line: light-dark(#c8ccd6, #333b4d);
+  --box: light-dark(#1d2433, #8791a8);
+  --peer: light-dark(#e9eff9, #222a3a);
+  --same: light-dark(#cfdffc, #2a3b63);
+  --sel: light-dark(#a9c6ff, #35538f);
+  --user: light-dark(#2a5bd7, #8fb1ff);
+  --bad: light-dark(#c62839, #ff8a95);
+  --bad-bg: light-dark(#fde2e4, #4a2229);
+  --accent: light-dark(#2a5bd7, #8fb1ff);
+  --on-accent: light-dark(#ffffff, #10172b);
+  --hint-region: light-dark(#eef3ff, #232c42);
+  --hint-target: light-dark(#ffe7a8, #5a4818);
+  --btn: light-dark(#ffffff, #1f2533);
+  --btn-border: light-dark(#c8ccd6, #3a4357);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #12151c;
-    --surface: #1a1f2a;
-    --fg: #e6e9f0;
-    --muted: #9aa3b5;
-    --line: #333b4d;
-    --box: #8791a8;
-    --peer: #222a3a;
-    --same: #2a3b63;
-    --sel: #35538f;
-    --user: #8fb1ff;
-    --bad: #ff8a95;
-    --bad-bg: #4a2229;
-    --accent: #8fb1ff;
-    --on-accent: #10172b;
-    --hint-region: #232c42;
-    --hint-target: #5a4818;
-    --btn: #1f2533;
-    --btn-border: #3a4357;
-  }
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 * {
@@ -136,7 +120,7 @@ h1 {
 
 /* Board */
 .board {
-  --board: max(280px, min(100vw - 24px, 540px, 100dvh - 390px));
+  --board: max(280px, min(100vw - 24px, 540px, 100dvh - 440px));
   --cell: calc(var(--board) / 9);
   align-self: center;
   width: var(--board);
@@ -196,6 +180,12 @@ h1 {
 .cell.conflict {
   color: var(--bad);
   background: var(--bad-bg);
+  text-decoration: underline;
+  text-underline-offset: 0.12em;
+}
+.cell.wrong {
+  background: var(--bad-bg);
+  box-shadow: inset 0 0 0 2px var(--bad);
 }
 .cell.selected {
   background: var(--sel);
@@ -215,6 +205,55 @@ h1 {
   color: var(--muted);
 }
 .notes[hidden] {
+  display: none;
+}
+
+.bottom {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.hint-panel {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.hint-panel[hidden] {
+  display: none;
+}
+.hint-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  user-select: text;
+}
+.hint-title {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--accent);
+}
+.hint-panel .text {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.35;
+}
+.hint-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.hint-actions .btn {
+  min-height: 40px;
+}
+.hint-actions [hidden] {
   display: none;
 }
 
@@ -292,4 +331,78 @@ h1 {
   .btn {
     transition: background-color 80ms;
   }
+}
+
+/* Game info row */
+.meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 36px;
+  font-variant-numeric: tabular-nums;
+}
+.timer {
+  font-weight: 700;
+  min-width: 4.5ch;
+}
+.mistakes {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.btn.small {
+  min-height: 36px;
+  padding: 0 12px;
+  font-size: 0.9rem;
+}
+
+.board-wrap {
+  position: relative;
+  align-self: center;
+}
+.paused .board {
+  visibility: hidden;
+}
+.pause-overlay {
+  position: absolute;
+  inset: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--fg);
+  background: var(--surface);
+  border: 2px solid var(--box);
+  cursor: pointer;
+}
+.pause-overlay[hidden] {
+  display: none;
+}
+
+/* Menu and statistics dialogs */
+.dialog form.column {
+  flex-direction: column;
+}
+.dialog form.column .btn {
+  width: 240px;
+  max-width: 100%;
+}
+table.stats {
+  width: 100%;
+  margin: 0 0 16px;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+.stats th,
+.stats td {
+  padding: 6px 8px;
+  text-align: right;
+}
+.stats th:first-child,
+.stats td:first-child {
+  text-align: left;
+}
+.stats th {
+  color: var(--muted);
+  font-weight: 600;
+  border-bottom: 1px solid var(--line);
 }

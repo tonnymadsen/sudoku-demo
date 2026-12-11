@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { createRng, generateLevel, isSolved, parseGrid } from '../../src/engine'
+import { LEVELS, createRng, generateLevel, isSolved, parseGrid } from '../../src/engine'
 import { computeHint } from '../../src/game/hint'
 import { newGameState, reduce, type Action, type GameState } from '../../src/game/state'
 
@@ -35,9 +35,9 @@ describe('hints', () => {
     expect(applied.values).not.toEqual(s0.values)
   })
 
-  it('applying the hints repeatedly solves easy and medium puzzles, including elimination steps', () => {
-    for (const level of ['easy', 'medium'] as const) {
-      for (const seed of [21, 22, 23]) {
+  it('applying the hints repeatedly solves a puzzle of every level, including elimination steps', () => {
+    for (const level of LEVELS) {
+      for (const seed of [21, 22]) {
         const { puzzle, solution } = generateLevel(createRng(seed), level)
         const { state } = solveByHints(newGameState(puzzle, solution))
         expect(isSolved(state.values)).toBe(true)

@@ -19,6 +19,7 @@ beforeEach(async () => {
   root = document.querySelector<HTMLElement>('#app')!
   app = mountApp(root, {
     generate: async (_level) => ({ puzzle: parseGrid(PUZZLE), solution: parseGrid(SOLUTION) }),
+    storage: null,
   })
   await app.ready
 })
@@ -134,7 +135,8 @@ describe('hints and difficulty', () => {
     hint().click()
     expect(hint().textContent).toBe('Apply')
     expect(root.querySelectorAll('.cell.hint-pattern').length).toBeGreaterThan(0)
-    expect(root.querySelector('.status')!.textContent).toMatch(/single|pair|pointing|reduction/i)
+    expect(root.querySelector<HTMLElement>('.hint-panel')!.hidden).toBe(false)
+    expect(root.querySelector('.hint-panel .text')!.textContent).toMatch(/can only|must|so /i)
     const before = app.store.get().values.slice()
     hint().click()
     expect(hint().textContent).toBe('Hint')
@@ -151,11 +153,102 @@ describe('hints and difficulty', () => {
         levels.push(level)
         return { puzzle: parseGrid(PUZZLE), solution: parseGrid(SOLUTION) }
       },
+      storage: null,
     })
     await a.ready
     await a.newGame('medium')
     expect(levels).toEqual(['easy', 'medium'])
     expect(r.querySelector('.level')!.textContent).toBe('Medium')
     a.destroy()
+  })
+})
+
+describe('clock, pause and saved games', () => {
+  class MemoryStore {
+    data = new Map<string, string>()
+    getItem = (k: string) => this.data.get(k) ?? null
+    setItem = (k: string, v: string) => void this.data.set(k, v)
+    removeItem = (k: string) => void this.data.delete(k)
+  }
+  const gen = async () => ({ puzzle: parseGrid(PUZZLE), solution: parseGrid(SOLUTION) })
+
+  it('Pause hides the board behind an overlay and blocks input until resumed', () => {
+    action('pause').click()
+    expect(app.store.get().paused).toBe(true)
+    expect(root.querySelector<HTMLElement>('.pause-overlay')!.hidden).toBe(false)
+    cell(2).click()
+    digit(4).click()
+    expect(text(2)).toBe('')
+    root.querySelector<HTMLButtonElement>('.pause-overlay')!.click()
+    expect(app.store.get().paused).toBe(false)
+    cell(2).click()
+    digit(4).click()
+    expect(text(2)).toBe('4')
+  })
+
+  it('shows the mistake counter and the clock', () => {
+    cell(2).click()
+    digit(1).click() // solution is 4
+    expect(root.querySelector('.mistakes')!.textContent).toBe('Mistakes: 1')
+    app.store.dispatch({ type: 'tick', ms: 65_000 })
+    expect(root.querySelector('.timer')!.textContent).toBe('0:02')
+  })
+
+  it('autosaves and resumes the same game (paused) without generating a new one', async () => {
+    const storage = new MemoryStore()
+    let calls = 0
+    const countingGen = async () => (calls++, gen())
+    document.body.innerHTML = '<div id="app"></div>'
+    const r1 = document.querySelector<HTMLElement>('#app')!
+    const first = mountApp(r1, { generate: countingGen as never, storage })
+    await first.ready
+    r1.querySelector<HTMLButtonElement>('.cell[data-i="2"]')!.click()
+    r1.querySelector<HTMLButtonElement>('[data-digit="4"]')!.click()
+    first.destroy()
+
+    document.body.innerHTML = '<div id="app"></div>'
+    const r2 = document.querySelector<HTMLElement>('#app')!
+    const second = mountApp(r2, { generate: countingGen as never, storage })
+    await second.ready
+    expect(calls).toBe(1)
+    expect(r2.querySelector('.cell[data-i="2"] .v')!.textContent).toBe('4')
+    expect(second.store.get().paused).toBe(true)
+    second.destroy()
+  })
+
+  it('a finished game is not resumed, and the win is counted in the stats', async () => {
+    const storage = new MemoryStore()
+    document.body.innerHTML = '<div id="app"></div>'
+    const r = document.querySelector<HTMLElement>('#app')!
+    const a = mountApp(r, { generate: gen as never, storage })
+    await a.ready
+    for (let i = 0; i < 81; i++) {
+      if (PUZZLE[i] === '0') {
+        r.querySelector<HTMLButtonElement>(`.cell[data-i="${i}"]`)!.click()
+        r.querySelector<HTMLButtonElement>(`[data-digit="${SOLUTION[i]}"]`)!.click()
+      }
+    }
+    expect(a.store.get().solved).toBe(true)
+    expect(storage.getItem('sudoku:v1:game')).toBeNull()
+    expect(JSON.parse(storage.getItem('sudoku:v1:stats')!).easy).toMatchObject({ started: 1, won: 1 })
+    a.destroy()
+  })
+})
+
+describe('hint panel', () => {
+  it('shows the reasoning with Apply and Dismiss buttons; Dismiss leaves the board alone', () => {
+    const panel = () => root.querySelector<HTMLElement>('.hint-panel')!
+    expect(panel().hidden).toBe(true)
+    action('hint').click()
+    expect(panel().hidden).toBe(false)
+    expect(panel().querySelector('.hint-title')!.textContent).not.toBe('')
+    const before = app.store.get().values.slice()
+    action('dismiss-hint').click()
+    expect(panel().hidden).toBe(true)
+    expect(app.store.get().values).toEqual(before)
+    action('hint').click()
+    action('apply-hint').click()
+    expect(panel().hidden).toBe(true)
+    expect(app.store.get().values).not.toEqual(before)
   })
 })

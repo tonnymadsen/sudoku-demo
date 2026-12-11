@@ -2,7 +2,7 @@
 
 Graphical Sudoku game. Runs in a mobile browser and installs as a PWA. Offline-capable. Repo: `github.com/tonnymadsen/sudoku-demo` (public). Local folder: `Sudoko-demo` (sic).
 
-**Status: M0 (scaffold), M1 (engine), M2 (playable board) and M3 (logic solver, grader, levels, hints) done. Next: M4 (tier 3-4 techniques, Hard/Expert levels with Expert bank, timer, stats, autosave, themes, a11y).** Commands: `npm run dev`, `npm run build` (typecheck + build), `npm run typecheck`, `npm test` (all tests, re-runnable any time), `npm run icons` (regenerates PWA PNGs from `public/icon.svg`; commit the output). Deploy is automatic: push to `main` runs `.github/workflows/deploy.yml` (test, build, publish to Pages) at https://tonnymadsen.github.io/sudoku-demo/. In `index.html` use `%BASE_URL%` for asset paths, never a hard-coded base.
+**Status: M0-M4 done (scaffold, engine, playable board, logic solver and hints, tier 3-4 techniques with Hard/Expert, timer, stats, autosave, themes, a11y, check/reveal). Next: M5 (polish, offline/PWA audit, docs).** Commands: `npm run dev`, `npm run build` (typecheck + build), `npm run typecheck`, `npm test` (all tests, re-runnable any time), `npm run bank` (regenerates the Expert bank, ~100 s), `npm run icons` (regenerates PWA PNGs from `public/icon.svg`; commit the output). Deploy is automatic: push to `main` runs `.github/workflows/deploy.yml` (test, build, publish to Pages) at https://tonnymadsen.github.io/sudoku-demo/. In `index.html` use `%BASE_URL%` for asset paths, never a hard-coded base.
 
 ## Requirements (fixed)
 
@@ -20,12 +20,12 @@ TypeScript + Vite, no UI framework. `vite-plugin-pwa`. Vitest for tests. Grid re
 1. **Core**: new game by difficulty, select cell, number pad, erase, undo/redo, conflict highlighting, win detection.
 2. **Pencil marks**: notes mode toggle, auto-remove matching notes when a digit is placed. "By digit" toggle (default ON, only acts in notes mode): pick a digit on the pad, then tap cells to toggle that note in each (state: `stamp`, `activeDigit`, action `tap`).
 3. **Hints** that name the technique and highlight the cells involved ("Hidden single: 5 in box 3"), not just reveal a digit. One tap highlights the step, a second tap applies it. Hints are free (not counted against stats). Needs the logical solver to record a step trace.
-4. **Check / reveal** solution, mistakes counter.
-5. **Timer**, pause (hides board), best time per difficulty.
-6. **Persistence**: autosave and resume current game, stats history (localStorage or IndexedDB).
-7. **Themes**: light/dark, highlight same digit / row / column / box.
+4. **Check / reveal** (Menu): Check marks wrong digits, Reveal fills the solution (not counted as a win). Mistakes counter = wrong digits placed (not reduced by undo).
+5. **Timer**, Pause button (hides the board behind an overlay, blocks input; also auto-pauses when the tab is hidden), best and average time per difficulty (Menu > Statistics).
+6. **Persistence** (localStorage via `game/storage.ts`, never throws): autosave of the running game (last 100 undo steps; resumes paused), stats, settings (theme, vibration, last level). Finished games are not resumed.
+7. **Themes**: Auto/Light/Dark (Menu > Theme; `data-theme` on `<html>`, colours are `light-dark()` variables in styles.css), highlight same digit / row / column / box.
 8. **Desktop keyboard**: arrows, 1-9, backspace/delete, N toggles notes, Ctrl+Z / Ctrl+Y.
-9. **Accessibility**: ARIA labels per cell (row, col, value, notes), colour-blind-safe palette, haptics toggle, respects `prefers-reduced-motion` / `prefers-color-scheme`.
+9. **Accessibility**: ARIA label per cell (row, col, box, value/notes, conflict, marked wrong), roving tabindex with focus following the selected cell, live regions for hint, status and mistakes, conflicts underlined (not colour alone), vibration toggle, `prefers-reduced-motion` respected.
 
 **Backlog (not v1)**: daily puzzle (date-seeded) and shareable seeds, import 81-char puzzle with solver/grader, variants (6x6, Sudoku X, killer), i18n.
 
@@ -69,19 +69,19 @@ TypeScript + Vite, no UI framework. `vite-plugin-pwa`. Vitest for tests. Grid re
 ```
 src/
   engine/      grid.ts (units, peers, bit ops), solver.ts, generator.ts, rng.ts, index.ts (barrel; import the engine via `src/engine`).
-               logic/ (board.ts candidates + applyStep, types.ts, singles.ts, intersections.ts, subsets.ts, index.ts = TECHNIQUES list + solveLogically), difficulty.ts (levels, gradePuzzle, generateLevel).
-               Planned: bank.ts
+               logic/ (board.ts candidates + applyStep, types.ts, common.ts, singles.ts, intersections.ts, subsets.ts (pairs/triples/quads), fish.ts (X-Wing, Swordfish), wings.ts (Y-Wing, XYZ-Wing), chains.ts (simple colouring), uniqueness.ts (unique rectangles), index.ts = TECHNIQUES list + solveLogically),
+               difficulty.ts (levels, gradePuzzle, generateLevel/digLevel), bank.ts + bank-data.ts (Expert bank and shuffles). scripts/generate-bank.ts builds the bank.
   worker/      generate.worker.ts (puzzle generation off the main thread)
-  game/        state.ts (pure reducer: select/move/digit/erase/notes/undo/redo/new), store.ts (tiny store),
-               hint.ts (computeHint), generate.ts (worker client). Planned: persistence.ts, stats.ts
-  ui/          board.ts (cells updated in place), controls.ts (toolbar + number pad), dialog.ts. Planned: theme, a11y
-  app.ts       mountApp(root, { generate }): wires store, UI, keyboard, new-game and win flow (generator is injected so tests can stub it)
+  game/        state.ts (pure reducer: select/tap/move/digit/erase/notes/undo/redo/hint/check/reveal/tick/pause/load/new), store.ts (tiny store),
+               hint.ts (computeHint), generate.ts (worker client), persistence.ts (save/resume), stats.ts, settings.ts, storage.ts
+  ui/          board.ts (cells updated in place), controls.ts (toolbar + number pad), dialog.ts, menu.ts (menu + statistics), format.ts (m:ss)
+  app.ts       mountApp(root, { generate, storage }): wires store, UI, keyboard, clock, autosave, new-game/menu/win flows (generator and storage are injected so tests can stub them; pass storage: null in tests)
   main.ts, styles.css
 public/        icons, manifest source
 tests/         engine/ (solver, generator), game/ (reducer), ui/ (app via happy-dom). Add new tests next to the area they cover; keep them in the repo
 ```
 
-UI gotchas: cells are `tabindex=-1`; keyboard is handled on `document` in `app.ts`. Board size is `--board` in CSS (width-bound on phones, height-bound on short screens). Palette: calm off-white / deep navy, blue accent for player digits, red for conflicts, automatic dark mode via `prefers-color-scheme` (manual toggle is M4). Puzzles currently use a placeholder clue floor (`PLACEHOLDER_MIN_CLUES` in `game/generate.ts`) until M3 grading. No autosave yet (M4): reloading loses the game.
+UI gotchas: roving tabindex (only the selected or first cell is tabbable); keyboard is handled on `document` in `app.ts`. Board size is `--board` in CSS (width-bound on phones, height-bound on short screens). Palette: calm off-white / deep navy, blue accent for player digits, red for conflicts, automatic dark mode via `prefers-color-scheme` (manual toggle is M4). Puzzles currently use a placeholder clue floor (`PLACEHOLDER_MIN_CLUES` in `game/generate.ts`) until M3 grading. No autosave yet (M4): reloading loses the game.
 
 State is a plain serialisable object with an immutable-style undo stack (action log). UI subscribes to a tiny store. Persist after every move.
 
@@ -100,7 +100,7 @@ State is a plain serialisable object with an immutable-style undo stack (action 
 | M1 (done) | Engine: grid, fast solver, uniqueness, generator (no grading yet), tests. Measured: ~8 ms/puzzle avg (38 ms worst) in Node; 120 ms to solve the adversarial brute-force puzzle |
 | M2 (done) | Playable board: core + number pad + notes + undo/redo + conflicts + win, mobile layout. Checked in headless Chromium at 390x844 (no scroll, 54 px pad targets) and 1280x800, light and dark |
 | M3 (done) | Logical solver tier 1-2, grader, difficulty selection (Easy/Medium), hints with explanations. Measured in Node: Easy ~3 ms, Medium ~67 ms avg (248 worst) per puzzle |
-| M4 | Tier 3-4 techniques, Expert bank, timer/pause/stats, autosave, themes, a11y, keyboard |
+| M4 (done) | Tier 3-4 techniques, Hard (live) and Expert (200-puzzle bank), timer/pause/stats, autosave/resume, themes, a11y, check/reveal. Node timings per puzzle: Easy 3 ms, Medium 41 ms, Hard 184 ms avg (860 worst), Expert 0.3 ms from the bank |
 | M5 | Polish, offline/PWA audit, icons, docs |
 
 ## Conventions
@@ -113,13 +113,15 @@ State is a plain serialisable object with an immutable-style undo stack (action 
 ## Logic, grading and hints (as built)
 
 - `solveLogically(values, maxTier)` runs TECHNIQUES cheapest-first, restarting after each step, and never guesses. Tier 1: naked/hidden single. Tier 2: pointing pair/triple, box/line reduction, naked pair, hidden pair. New techniques = one `Technique` object (`find(board)` returns a Step that must change something) added to `TECHNIQUES` in tier order; add a hand-built-candidates test in `tests/engine/logic.test.ts`.
-- Levels (`engine/difficulty.ts`): Easy = singles only (clue floor 32); Medium = needs a tier 2 step (floor 26). `generateLevel` digs holes while keeping the puzzle logic-solvable within the level's tier (logic-solvable implies unique), then retries until the grade matches. Hard/Expert are added in M4 when tier 3-4 exists.
+- Levels (`engine/difficulty.ts`): Easy = tier 1 (clue floor 32), Medium = needs tier 2 (26), Hard = needs tier 3 (24), Expert = needs tier 4 (22). `generateLevel` digs holes keeping the puzzle logic-solvable within the level's tier (logic-solvable implies unique) and retries until the grade matches. Easy/Medium/Hard are dug live in the worker; Expert comes from `EXPERT_BANK` (200 puzzles, each needs >=3 steps of tier 3+ and at least one tier 4) with random relabel/band/stack/row/column/transpose shuffles (`shuffleGrids`). Grades are re-checked under shuffles when the bank is built because technique order can matter.
+- Tier 3: naked/hidden triple and quad, X-Wing, Y-Wing. Tier 4: Swordfish, XYZ-Wing, simple colouring, unique rectangle (types 1, 2, 4; relies on puzzle uniqueness).
 - Hints (`game/hint.ts`): wrong digits first (compared to the solution), otherwise the first logical step from the real board plus `state.elim` (eliminations from already-applied hints; part of undo snapshots). First Hint request highlights (`hint-pattern`, `hint-region`, `hint-target` classes) and explains in the status line; second applies as one undo step. Any board change, undo or Esc drops a pending hint. Applying an elimination hint also strips those digits from the player's notes.
-- UI: header shows Hint/Apply and New game; New game opens a difficulty dialog (warns if progress would be lost).
+- Hint explanations (`Step.explanation`) say what to see, why it is right and what follows, naming the blocking cells/digits. They run up to ~380 chars, so the UI shows them in a hint panel (title = technique name, Dismiss/Apply) that covers the status line and controls.
+- UI: header has Hint/Apply, New and Menu. New opens a difficulty dialog (warns if progress would be lost). Menu: Check, Reveal, Statistics, Theme, Vibration.
 
 ## Open questions
 
-- Pre-generated Expert bank size (suggest ~200 puzzles; Expert is banked, decided) and whether to also bank Hard.
+- Expert bank is 200 puzzles; more can be generated with `npm run bank -- --count N` if repeats become noticeable.
 - Visual polish (fonts, icons instead of text labels) can wait for M5.
 
 ## Sources

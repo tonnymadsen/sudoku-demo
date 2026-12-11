@@ -26,6 +26,16 @@ export interface GameState {
   activeDigit: number | null
   /** Highlighted hint waiting to be applied by a second request. */
   hint: Hint | null
+  /** Cells flagged wrong by the last Check (null = no check shown). Cleared by any change. */
+  checked: number[] | null
+  /** Playing time in milliseconds (only advances via 'tick'). */
+  elapsedMs: number
+  /** Paused games hide the board and ignore input. */
+  paused: boolean
+  /** Wrong digits placed so far (never reduced by undo). */
+  mistakes: number
+  /** True when the solution was revealed (not a win). */
+  revealed: boolean
   undo: Snapshot[]
   redo: Snapshot[]
   solved: boolean
@@ -46,6 +56,15 @@ export type Action =
   /** First request shows a hint, the next one applies it. */
   | { type: 'hint' }
   | { type: 'dismissHint' }
+  | { type: 'check' }
+  /** Fill in the solution. Ends the game without counting as a win. */
+  | { type: 'reveal' }
+  /** Advance the clock by `ms` (ignored while paused or solved). */
+  | { type: 'tick'; ms: number }
+  | { type: 'pause' }
+  | { type: 'resume' }
+  /** Replace the whole state (resuming a saved game). */
+  | { type: 'load'; state: GameState }
 
 export function newGameState(givens: Grid, solution: Grid): GameState {
   return {
@@ -59,6 +78,11 @@ export function newGameState(givens: Grid, solution: Grid): GameState {
     stamp: true,
     activeDigit: null,
     hint: null,
+    checked: null,
+    elapsedMs: 0,
+    paused: false,
+    mistakes: 0,
+    revealed: false,
     undo: [],
     redo: [],
     solved: false,
@@ -75,6 +99,7 @@ function commit(s: GameState, values: Grid, notes: Uint16Array, elim: Uint16Arra
     notes,
     elim,
     hint: null,
+    checked: null,
     undo: [...s.undo, snapshot(s)],
     redo: [],
     solved: isSolved(values),
@@ -108,8 +133,45 @@ function applyHint(s: GameState, hint: Hint): GameState {
   return commit(s, values, notes, elim)
 }
 
+/** Actions that do nothing while the game is paused. */
+const BLOCKED_WHILE_PAUSED = new Set<Action['type']>([
+  'select', 'tap', 'toggleStamp', 'move', 'toggleNotes', 'digit', 'erase', 'undo', 'redo', 'hint', 'dismissHint', 'check', 'reveal',
+])
+
+/** True when two states differ only in the clock (so the board need not be redrawn). */
+export function onlyClockChanged(a: GameState, b: GameState): boolean {
+  return (
+    a !== b &&
+    a.values === b.values &&
+    a.notes === b.notes &&
+    a.elim === b.elim &&
+    a.selected === b.selected &&
+    a.notesMode === b.notesMode &&
+    a.stamp === b.stamp &&
+    a.activeDigit === b.activeDigit &&
+    a.hint === b.hint &&
+    a.checked === b.checked &&
+    a.paused === b.paused &&
+    a.mistakes === b.mistakes &&
+    a.undo === b.undo &&
+    a.redo === b.redo &&
+    a.solved === b.solved &&
+    a.givens === b.givens
+  )
+}
+
+/** Cells holding a digit that differs from the solution. */
+export function wrongCells(s: Pick<GameState, 'givens' | 'values' | 'solution'>): number[] {
+  const out: number[] = []
+  for (let i = 0; i < CELLS; i++) {
+    if (s.givens[i] === 0 && s.values[i] !== 0 && s.values[i] !== s.solution[i]) out.push(i)
+  }
+  return out
+}
+
 /** Pure reducer. Returns the same object when an action changes nothing. */
 export function reduce(s: GameState, a: Action): GameState {
+  if (s.paused && BLOCKED_WHILE_PAUSED.has(a.type)) return s
   switch (a.type) {
     case 'new':
       return { ...newGameState(a.givens, a.solution), stamp: s.stamp }
@@ -156,7 +218,8 @@ export function reduce(s: GameState, a: Action): GameState {
       values[cell] = a.digit
       notes[cell] = 0
       for (const p of PEERS[cell]!) notes[p]! &= ~bit
-      return commit(s, values, notes)
+      const next = commit(s, values, notes)
+      return a.digit === s.solution[cell] ? next : { ...next, mistakes: s.mistakes + 1 }
     }
 
     case 'erase': {
@@ -178,6 +241,7 @@ export function reduce(s: GameState, a: Action): GameState {
         ...s,
         ...prev,
         hint: null,
+        checked: null,
         undo: s.undo.slice(0, -1),
         redo: [...s.redo, snapshot(s)],
         solved: isSolved(prev.values),
@@ -191,6 +255,7 @@ export function reduce(s: GameState, a: Action): GameState {
         ...s,
         ...next,
         hint: null,
+        checked: null,
         undo: [...s.undo, snapshot(s)],
         redo: s.redo.slice(0, -1),
         solved: isSolved(next.values),
@@ -203,6 +268,36 @@ export function reduce(s: GameState, a: Action): GameState {
 
     case 'dismissHint':
       return s.hint ? { ...s, hint: null } : s
+
+    case 'check':
+      return s.solved ? s : { ...s, checked: wrongCells(s), hint: null }
+
+    case 'reveal':
+      if (s.solved) return s
+      return {
+        ...s,
+        values: s.solution.slice(),
+        notes: new Uint16Array(CELLS),
+        hint: null,
+        checked: null,
+        undo: [...s.undo, snapshot(s)],
+        redo: [],
+        revealed: true,
+        solved: true,
+      }
+
+    case 'tick':
+      if (s.paused || s.solved) return s
+      return { ...s, elapsedMs: s.elapsedMs + Math.min(Math.max(a.ms, 0), 2000) }
+
+    case 'pause':
+      return s.paused || s.solved ? s : { ...s, paused: true, hint: null }
+
+    case 'resume':
+      return s.paused ? { ...s, paused: false } : s
+
+    case 'load':
+      return a.state
   }
 }
 

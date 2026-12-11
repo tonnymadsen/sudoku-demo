@@ -1,5 +1,5 @@
 import { TECHNIQUES, cellName, createBoard, type Step } from '../engine'
-import type { GameState } from './state'
+import { wrongCells, type GameState } from './state'
 
 /** A pending hint: highlighted first, applied on the second request. */
 export type Hint =
@@ -12,10 +12,7 @@ export type Hint =
  * computed from the real board (not the player's notes) minus eliminations already applied.
  */
 export function computeHint(s: Pick<GameState, 'givens' | 'values' | 'solution' | 'elim'>): Hint {
-  const wrong: number[] = []
-  for (let i = 0; i < 81; i++) {
-    if (s.givens[i] === 0 && s.values[i] !== 0 && s.values[i] !== s.solution[i]) wrong.push(i)
-  }
+  const wrong = wrongCells(s)
   if (wrong.length > 0) {
     const names = wrong.map(cellName).join(', ')
     const text =

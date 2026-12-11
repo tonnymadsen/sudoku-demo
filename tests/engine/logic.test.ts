@@ -8,6 +8,7 @@ import {
   countSolutions,
   createBoard,
   createRng,
+  LEVELS,
   generateLevel,
   gradePuzzle,
   hiddenPair,
@@ -53,6 +54,7 @@ describe('techniques on hand-built candidate patterns', () => {
     const s = pointing.find(b)!
     expect(s.pattern).toEqual([0, 1, 2])
     expect(elim(s)).toEqual({ 3: bit(7), 4: bit(7), 5: bit(7), 6: bit(7), 7: bit(7), 8: bit(7) })
+    for (const t of ['box 1', 'row 1', 'r1c1', 'r1c2', 'r1c3', 'r1c4']) expect(s.explanation).toContain(t)
   })
 
   it('box/line reduction removes the digit from the rest of the box', () => {
@@ -60,6 +62,7 @@ describe('techniques on hand-built candidate patterns', () => {
     for (let c = 3; c < 9; c++) b.cand[c]! &= ~bit(7) // 7 in row 1 only inside box 1
     const s = boxLine.find(b)!
     expect(Object.keys(elim(s)).map(Number).sort((x, y) => x - y)).toEqual([9, 10, 11, 18, 19, 20])
+    for (const t of ['row 1', 'box 1', 'r1c1', 'r2c1', 'r3c3']) expect(s.explanation).toContain(t)
   })
 
   it('naked pair removes both digits from the rest of the unit', () => {
@@ -69,6 +72,8 @@ describe('techniques on hand-built candidate patterns', () => {
     expect(s.pattern).toEqual([0, 1])
     expect(s.eliminations.every((e) => e.mask === (bit(1) | bit(2)))).toBe(true)
     expect(s.eliminations.map((e) => e.cell)).not.toContain(0)
+    for (const t of ['r1c1', 'r1c2', 'row 1', 'r1c3']) expect(s.explanation).toContain(t)
+    expect(s.explanation).toMatch(/1 and 2/)
   })
 
   it('hidden pair strips every other candidate from its two cells', () => {
@@ -77,6 +82,7 @@ describe('techniques on hand-built candidate patterns', () => {
     const s = hiddenPair.find(b)!
     expect(s.pattern).toEqual([0, 1])
     expect(elim(s)).toEqual({ 0: ALL & ~(bit(1) | bit(2)), 1: ALL & ~(bit(1) | bit(2)) })
+    for (const t of ['row 1', 'r1c1', 'r1c2', '1 and 2']) expect(s.explanation).toContain(t)
   })
 
   it('reports nothing when a pattern changes nothing', () => {
@@ -105,16 +111,22 @@ describe('logic solver', () => {
     expect(solveLogically(new Uint8Array(CELLS)).solved).toBe(false)
   })
 
-  it('every step is sound: placements match the solution and no solution digit is eliminated', () => {
-    for (const level of ['easy', 'medium'] as const) {
-      for (const seed of [1, 2, 3]) {
+  it('every step is sound: it changes something, placements match the solution and no solution digit is eliminated', () => {
+    const seeds: Record<(typeof LEVELS)[number], number[]> = { easy: [1, 2, 3], medium: [1, 2, 3], hard: [1, 2, 3, 4], expert: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] }
+    for (const level of LEVELS) {
+      for (const seed of seeds[level]) {
         const { puzzle, solution } = generateLevel(createRng(seed), level)
         const board = createBoard(puzzle)
         const r = solveLogically(puzzle)
-        expect(r.solved).toBe(true)
+        expect(r.solved, `${level} ${seed}`).toBe(true)
         for (const step of r.steps) {
+          expect(step.explanation.length).toBeGreaterThan(20)
+          expect(step.placements.length + step.eliminations.length).toBeGreaterThan(0)
           for (const { cell, digit } of step.placements) expect(solution[cell]).toBe(digit)
-          for (const { cell, mask } of step.eliminations) expect(mask & bit(solution[cell]!)).toBe(0)
+          for (const { cell, mask } of step.eliminations) {
+            expect(mask & bit(solution[cell]!)).toBe(0)
+            expect(mask & board.cand[cell]!, `${step.technique} must remove a live candidate`).not.toBe(0)
+          }
           applyStep(board, step)
         }
         expect(board.values).toEqual(solution)
@@ -129,8 +141,8 @@ describe('logic solver', () => {
 })
 
 describe('generateLevel', () => {
-  it('easy puzzles need only singles; medium puzzles need at least one tier 2 step', () => {
-    for (const seed of [11, 12, 13, 14]) {
+  it('easy puzzles need only singles; medium need a tier 2 step; hard a tier 3 step and nothing harder', () => {
+    for (const seed of [11, 12, 13]) {
       const easy = generateLevel(createRng(seed), 'easy')
       expect(solveLogically(easy.puzzle).maxTier).toBe(1)
       expect(countSolutions(easy.puzzle)).toBe(1)
@@ -140,10 +152,28 @@ describe('generateLevel', () => {
       expect(solveLogically(medium.puzzle).maxTier).toBe(2)
       expect(countSolutions(medium.puzzle)).toBe(1)
       expect(gradePuzzle(medium.puzzle)).toBe('medium')
+
+      const hard = generateLevel(createRng(seed), 'hard')
+      expect(solveLogically(hard.puzzle).maxTier).toBe(3)
+      expect(solveLogically(hard.puzzle, 2).solved).toBe(false)
+      expect(countSolutions(hard.puzzle)).toBe(1)
+      expect(solve(hard.puzzle)).toEqual(hard.solution)
+      expect(gradePuzzle(hard.puzzle)).toBe('hard')
+      expect(hard.level).toBe('hard')
+    }
+  })
+
+  it('expert puzzles need a tier 4 step', () => {
+    for (const seed of [11, 12, 13, 14]) {
+      const expert = generateLevel(createRng(seed), 'expert')
+      expect(solveLogically(expert.puzzle).maxTier).toBe(4)
+      expect(solveLogically(expert.puzzle, 3).solved).toBe(false)
+      expect(gradePuzzle(expert.puzzle)).toBe('expert')
+      expect(expert.level).toBe('expert')
     }
   })
 
   it('is deterministic for a seed', () => {
-    expect(generateLevel(createRng(5), 'medium')).toEqual(generateLevel(createRng(5), 'medium'))
+    for (const level of LEVELS) expect(generateLevel(createRng(5), level)).toEqual(generateLevel(createRng(5), level))
   })
 })

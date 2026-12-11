@@ -1,5 +1,6 @@
 import { BOX, COL, ROW, UNITS } from '../grid'
 import { unitName } from './board'
+import { cellList } from './common'
 import type { Elimination, Technique } from './types'
 
 /** Cells of `from` that have digit bit in their candidates. */
@@ -44,7 +45,7 @@ export const pointing: Technique = {
           region: Array.from(box),
           targets: eliminations.map((e) => e.cell),
           digits: [d],
-          explanation: `${cells.length === 2 ? 'Pointing pair' : 'Pointing triple'}: in ${unitName(18 + b)}, ${d} must be in ${unitName(lineUnit)}, so it can be removed from the rest of ${unitName(lineUnit)}.`,
+          explanation: `In ${unitName(18 + b)}, ${d} can only go in ${cellList(cells, 'or')}, all in ${unitName(lineUnit)}. So the ${d} of ${unitName(lineUnit)} must be in ${unitName(18 + b)}, and ${cellList(eliminations.map((e) => e.cell))} can't be ${d}.`,
         }
       }
     }
@@ -80,7 +81,7 @@ export const boxLine: Technique = {
           region: Array.from(line),
           targets: eliminations.map((e) => e.cell),
           digits: [d],
-          explanation: `Box/line reduction: in ${unitName(u)}, ${d} can only be in ${unitName(18 + b)}, so it can be removed from the rest of ${unitName(18 + b)}.`,
+          explanation: `In ${unitName(u)}, ${d} can only go in ${cellList(cells, 'or')}, all in ${unitName(18 + b)}. So the ${d} of ${unitName(18 + b)} must be in ${unitName(u)}, and ${cellList(eliminations.map((e) => e.cell))} can't be ${d}.`,
         }
       }
     }

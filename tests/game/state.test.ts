@@ -180,3 +180,59 @@ describe('digit-first notes (stamp)', () => {
     expect(s.values[2]).toBe(7)
   })
 })
+
+describe('mistakes, check, reveal', () => {
+  it('counts wrong digits, not correct ones, notes, or undo', () => {
+    let s = run(fresh(), ...put(2, 4)) // correct
+    expect(s.mistakes).toBe(0)
+    s = run(s, ...put(3, 1)) // wrong (6)
+    expect(s.mistakes).toBe(1)
+    s = run(s, { type: 'undo' })
+    expect(s.mistakes).toBe(1)
+    s = run(s, { type: 'toggleNotes' }, ...put(5, 9))
+    expect(s.mistakes).toBe(1)
+  })
+
+  it('check flags wrong cells and any change clears the flags', () => {
+    let s = run(fresh(), ...put(2, 4), ...put(3, 1))
+    s = run(s, { type: 'check' })
+    expect(s.checked).toEqual([3])
+    expect(run(s, { type: 'select', cell: 5 }).checked).toEqual([3])
+    expect(run(s, ...put(3, 6)).checked).toBeNull()
+    expect(run(fresh(), { type: 'check' }).checked).toEqual([])
+  })
+
+  it('reveal fills the solution, ends the game, is flagged revealed and is undoable', () => {
+    const s = run(fresh(), ...put(2, 1), { type: 'reveal' })
+    expect(s.values).toEqual(parseGrid(SOLUTION))
+    expect(s.solved && s.revealed).toBe(true)
+    expect(run(s, { type: 'undo' })).toMatchObject({ solved: false, revealed: true })
+  })
+})
+
+describe('clock and pause', () => {
+  it('ticks only while running, clamps huge jumps, and stops at the win', () => {
+    let s = run(fresh(), { type: 'tick', ms: 1000 }, { type: 'tick', ms: 1000 })
+    expect(s.elapsedMs).toBe(2000)
+    expect(run(s, { type: 'tick', ms: 60_000 }).elapsedMs).toBe(4000)
+    expect(run(s, { type: 'tick', ms: -5 }).elapsedMs).toBe(2000)
+    s = run(s, { type: 'pause' })
+    expect(run(s, { type: 'tick', ms: 1000 }).elapsedMs).toBe(2000)
+    s = run(s, { type: 'resume' }, { type: 'tick', ms: 1000 })
+    expect(s.elapsedMs).toBe(3000)
+  })
+
+  it('a paused game ignores board input but keeps the clock state', () => {
+    const paused = run(fresh(), { type: 'select', cell: 2 }, { type: 'pause' })
+    const after = run(paused, { type: 'digit', digit: 4 }, { type: 'erase' }, { type: 'hint' }, { type: 'tap', cell: 5 })
+    expect(after).toBe(paused)
+    expect(run(paused, { type: 'resume' }, { type: 'digit', digit: 4 }).values[2]).toBe(4)
+  })
+
+  it('pausing drops a pending hint and a new game resets the clock', () => {
+    const s = run(fresh(), { type: 'tick', ms: 1000 }, { type: 'hint' }, { type: 'pause' })
+    expect(s.hint).toBeNull()
+    const n = run(s, { type: 'resume' }, { type: 'new', givens: s.givens, solution: s.solution })
+    expect(n).toMatchObject({ elapsedMs: 0, mistakes: 0, paused: false })
+  })
+})

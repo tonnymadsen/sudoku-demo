@@ -1,4 +1,4 @@
-export type Tier = 1 | 2
+export type Tier = 1 | 2 | 3 | 4
 
 export type TechniqueId =
   | 'naked-single'
@@ -7,6 +7,16 @@ export type TechniqueId =
   | 'box-line'
   | 'naked-pair'
   | 'hidden-pair'
+  | 'naked-triple'
+  | 'hidden-triple'
+  | 'x-wing'
+  | 'y-wing'
+  | 'naked-quad'
+  | 'hidden-quad'
+  | 'unique-rectangle'
+  | 'xyz-wing'
+  | 'simple-colouring'
+  | 'swordfish'
 
 export interface Placement {
   cell: number
