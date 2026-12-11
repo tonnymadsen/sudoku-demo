@@ -2,7 +2,7 @@
 
 Graphical Sudoku game. Runs in a mobile browser and installs as a PWA. Offline-capable. Repo: `github.com/tonnymadsen/sudoku-demo` (public). Local folder: `Sudoko-demo` (sic).
 
-**Status: M0 (scaffold) and M1 (engine) done. Next: M2 (playable board).** Commands: `npm run dev`, `npm run build` (typecheck + build), `npm run typecheck`, `npm test`, `npm run icons` (regenerates PWA PNGs from `public/icon.svg`; commit the output). Deploy is automatic: push to `main` runs `.github/workflows/deploy.yml` (test, build, publish to Pages) at https://tonnymadsen.github.io/sudoku-demo/. In `index.html` use `%BASE_URL%` for asset paths, never a hard-coded base.
+**Status: M0 (scaffold), M1 (engine) and M2 (playable board) done. Next: M3 (logical solver, grader, difficulty, hints).** Commands: `npm run dev`, `npm run build` (typecheck + build), `npm run typecheck`, `npm test` (all tests, re-runnable any time), `npm run icons` (regenerates PWA PNGs from `public/icon.svg`; commit the output). Deploy is automatic: push to `main` runs `.github/workflows/deploy.yml` (test, build, publish to Pages) at https://tonnymadsen.github.io/sudoku-demo/. In `index.html` use `%BASE_URL%` for asset paths, never a hard-coded base.
 
 ## Requirements (fixed)
 
@@ -68,15 +68,19 @@ TypeScript + Vite, no UI framework. `vite-plugin-pwa`. Vitest for tests. Grid re
 
 ```
 src/
-  engine/      grid.ts (units, peers, bit ops), solver.ts, logic/ (one file per technique),
-               grader.ts, generator.ts, bank.ts, rng.ts, index.ts (barrel; import the engine via `src/engine`)
-  worker/      generate.worker.ts
-  game/        state.ts (puzzle, values, notes, history), actions.ts, persistence.ts, stats.ts
-  ui/          board, numpad, toolbar, dialogs, theme, a11y
+  engine/      grid.ts (units, peers, bit ops), solver.ts, generator.ts, rng.ts, index.ts (barrel; import the engine via `src/engine`).
+               Planned: logic/ (one file per technique), grader.ts, bank.ts
+  worker/      generate.worker.ts (puzzle generation off the main thread)
+  game/        state.ts (pure reducer: select/move/digit/erase/notes/undo/redo/new), store.ts (tiny store),
+               generate.ts (worker client). Planned: persistence.ts, stats.ts
+  ui/          board.ts (cells updated in place), controls.ts (toolbar + number pad), dialog.ts. Planned: theme, a11y
+  app.ts       mountApp(root, { generate }): wires store, UI, keyboard, new-game and win flow (generator is injected so tests can stub it)
   main.ts, styles.css
 public/        icons, manifest source
-tests/         engine + game logic
+tests/         engine/ (solver, generator), game/ (reducer), ui/ (app via happy-dom). Add new tests next to the area they cover; keep them in the repo
 ```
+
+UI gotchas: cells are `tabindex=-1`; keyboard is handled on `document` in `app.ts`. Board size is `--board` in CSS (width-bound on phones, height-bound on short screens). Palette: calm off-white / deep navy, blue accent for player digits, red for conflicts, automatic dark mode via `prefers-color-scheme` (manual toggle is M4). Puzzles currently use a placeholder clue floor (`PLACEHOLDER_MIN_CLUES` in `game/generate.ts`) until M3 grading. No autosave yet (M4): reloading loses the game.
 
 State is a plain serialisable object with an immutable-style undo stack (action log). UI subscribes to a tiny store. Persist after every move.
 
@@ -93,7 +97,7 @@ State is a plain serialisable object with an immutable-style undo stack (action 
 | --- | --- |
 | M0 (done) | Scaffold Vite + TS + Vitest + PWA plugin; GitHub Actions deploy to Pages; blank installable app live |
 | M1 (done) | Engine: grid, fast solver, uniqueness, generator (no grading yet), tests. Measured: ~8 ms/puzzle avg (38 ms worst) in Node; 120 ms to solve the adversarial brute-force puzzle |
-| M2 | Playable board: core + number pad + notes + undo/redo + conflicts + win, mobile layout |
+| M2 (done) | Playable board: core + number pad + notes + undo/redo + conflicts + win, mobile layout. Checked in headless Chromium at 390x844 (no scroll, 54 px pad targets) and 1280x800, light and dark |
 | M3 | Logical solver tier 1-2, grader, difficulty selection, hints with explanations |
 | M4 | Tier 3-4 techniques, Expert bank, timer/pause/stats, autosave, themes, a11y, keyboard |
 | M5 | Polish, offline/PWA audit, icons, docs |
@@ -108,7 +112,7 @@ State is a plain serialisable object with an immutable-style undo stack (action 
 ## Open questions
 
 - Pre-generated Expert bank size (suggest ~200 puzzles; Expert is banked, decided) and whether to also bank Hard.
-- Exact visual design (palette, fonts). Direction given: pleasing, no-nonsense. Propose a palette at M2.
+- Visual polish (fonts, icons instead of text labels) can wait for M5.
 
 ## Sources
 

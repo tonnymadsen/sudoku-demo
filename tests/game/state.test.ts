@@ -1,0 +1,134 @@
+import { describe, expect, it } from 'vitest'
+import { parseGrid } from '../../src/engine'
+import { digitCounts, findConflicts, newGameState, reduce, type Action, type GameState } from '../../src/game/state'
+
+const PUZZLE = '530070000600195000098000060800060003400803001700020006060000280000419005000080079'
+const SOLUTION = '534678912672195348198342567859761423426853791713924856961537284287419635345286179'
+
+const fresh = () => newGameState(parseGrid(PUZZLE), parseGrid(SOLUTION))
+const run = (s: GameState, ...actions: Action[]) => actions.reduce(reduce, s)
+const put = (cell: number, digit: number): Action[] => [
+  { type: 'select', cell },
+  { type: 'digit', digit },
+]
+
+describe('placing digits', () => {
+  it('places a digit on an empty cell', () => {
+    const s = run(fresh(), ...put(2, 4))
+    expect(s.values[2]).toBe(4)
+  })
+
+  it('never changes a given', () => {
+    const s0 = fresh()
+    const s = run(s0, ...put(0, 9), { type: 'erase' })
+    expect(s.values).toEqual(s0.values)
+    expect(s.undo).toHaveLength(0)
+    expect(s.values[0]).toBe(5)
+  })
+
+  it('ignores input with no selection and returns the same state for no-ops', () => {
+    const s0 = fresh()
+    expect(reduce(s0, { type: 'digit', digit: 3 })).toBe(s0)
+    const s1 = run(s0, ...put(2, 4))
+    expect(reduce(s1, { type: 'digit', digit: 4 })).toBe(s1)
+  })
+
+  it('is solved only when the board is full and valid; further input is ignored', () => {
+    let s = fresh()
+    const sol = parseGrid(SOLUTION)
+    for (let i = 0; i < 81; i++) if (s.givens[i] === 0) s = run(s, ...put(i, sol[i]!))
+    expect(s.solved).toBe(true)
+    const after = run(s, { type: 'select', cell: 2 }, { type: 'erase' })
+    expect(after.values).toEqual(s.values)
+  })
+
+  it('a full but wrong board is not solved', () => {
+    let s = fresh()
+    const sol = parseGrid(SOLUTION)
+    for (let i = 0; i < 81; i++) if (s.givens[i] === 0) s = run(s, ...put(i, i === 2 ? 1 : sol[i]!))
+    expect(s.solved).toBe(false)
+  })
+})
+
+describe('notes', () => {
+  it('toggles a note and ignores notes on filled cells', () => {
+    let s = run(fresh(), { type: 'toggleNotes' }, ...put(2, 1), { type: 'digit', digit: 2 })
+    expect(s.notes[2]).toBe(0b11)
+    s = run(s, { type: 'digit', digit: 1 })
+    expect(s.notes[2]).toBe(0b10)
+    s = run(s, { type: 'select', cell: 0 }, { type: 'digit', digit: 7 })
+    expect(s.notes[0]).toBe(0)
+  })
+
+  it('placing a digit clears that cell and removes the digit from peer notes only', () => {
+    let s = run(fresh(), { type: 'toggleNotes' })
+    // cell 3 shares row 0 with cell 2; cell 72 shares nothing with cell 2
+    for (const c of [2, 3, 72]) s = run(s, ...put(c, 4), ...put(c, 6))
+    s = run(s, { type: 'toggleNotes' }, ...put(2, 4))
+    expect(s.notes[2]).toBe(0)
+    expect(s.notes[3]).toBe(1 << 5) // 4 removed, 6 kept
+    expect(s.notes[72]).toBe((1 << 3) | (1 << 5)) // untouched
+  })
+
+  it('erase clears the digit first, then the notes', () => {
+    let s = run(fresh(), { type: 'toggleNotes' }, ...put(2, 4), { type: 'toggleNotes' }, ...put(3, 6))
+    s = run(s, { type: 'select', cell: 2 }, { type: 'digit', digit: 4 })
+    expect(s.values[2]).toBe(4)
+    s = run(s, { type: 'erase' })
+    expect(s.values[2]).toBe(0)
+  })
+})
+
+describe('undo / redo', () => {
+  it('restores values and notes, and a new move clears redo', () => {
+    let s = run(fresh(), ...put(2, 4), ...put(3, 6))
+    s = run(s, { type: 'undo' })
+    expect(s.values[3]).toBe(0)
+    expect(s.values[2]).toBe(4)
+    s = run(s, { type: 'redo' })
+    expect(s.values[3]).toBe(6)
+    s = run(s, { type: 'undo' }, ...put(3, 1))
+    expect(s.redo).toHaveLength(0)
+    expect(reduce(s, { type: 'redo' })).toBe(s)
+  })
+
+  it('undoing the winning move un-solves the game', () => {
+    let s = fresh()
+    const sol = parseGrid(SOLUTION)
+    for (let i = 0; i < 81; i++) if (s.givens[i] === 0) s = run(s, ...put(i, sol[i]!))
+    expect(run(s, { type: 'undo' }).solved).toBe(false)
+  })
+
+  it('undo restores peer notes removed by auto-clean', () => {
+    let s = run(fresh(), { type: 'toggleNotes' }, ...put(3, 4), { type: 'toggleNotes' }, ...put(2, 4))
+    expect(s.notes[3]).toBe(0)
+    s = run(s, { type: 'undo' })
+    expect(s.notes[3]).toBe(1 << 3)
+  })
+})
+
+describe('selection', () => {
+  it('moves with arrows, starts at the centre, and clamps at the edges', () => {
+    let s = run(fresh(), { type: 'move', dr: 0, dc: 1 })
+    expect(s.selected).toBe(40)
+    s = run(s, { type: 'select', cell: 0 }, { type: 'move', dr: -1, dc: 0 }, { type: 'move', dr: 0, dc: -1 })
+    expect(s.selected).toBe(0)
+    s = run(s, { type: 'move', dr: 1, dc: 1 })
+    expect(s.selected).toBe(10)
+  })
+})
+
+describe('helpers', () => {
+  it('flags every cell in a duplicate, including givens', () => {
+    const s = run(fresh(), ...put(2, 5)) // row 0 already has a 5 at cell 0
+    const flags = findConflicts(s.values)
+    expect(flags[0]).toBe(1)
+    expect(flags[2]).toBe(1)
+    expect(flags.reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(2)
+    expect(findConflicts(parseGrid(SOLUTION)).every((f) => f === 0)).toBe(true)
+  })
+
+  it('counts digits', () => {
+    expect(digitCounts(parseGrid(SOLUTION)).slice(1)).toEqual(Array(9).fill(9))
+  })
+})

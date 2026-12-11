@@ -1,0 +1,86 @@
+import { BOX, CELLS, COL, ROW } from '../engine'
+import { findConflicts, sharesUnit, type GameState } from '../game/state'
+
+export interface Board {
+  element: HTMLElement
+  render(state: GameState): void
+}
+
+/** 9x9 board. Cells are created once; `render` updates them in place. */
+export function createBoard(onSelect: (cell: number) => void): Board {
+  const element = document.createElement('div')
+  element.className = 'board'
+  element.setAttribute('role', 'group')
+  element.setAttribute('aria-label', 'Sudoku board')
+
+  interface CellView {
+    button: HTMLButtonElement
+    value: HTMLSpanElement
+    notes: HTMLSpanElement
+    noteDigits: HTMLSpanElement[]
+  }
+  const cells: CellView[] = []
+
+  for (let i = 0; i < CELLS; i++) {
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'cell'
+    button.tabIndex = -1
+    button.dataset.i = String(i)
+    button.dataset.r = String(ROW[i])
+    button.dataset.c = String(COL[i])
+    const value = document.createElement('span')
+    value.className = 'v'
+    const notes = document.createElement('span')
+    notes.className = 'notes'
+    const noteDigits: HTMLSpanElement[] = []
+    for (let d = 1; d <= 9; d++) {
+      const n = document.createElement('span')
+      noteDigits.push(n)
+      notes.append(n)
+    }
+    button.append(value, notes)
+    cells.push({ button, value, notes, noteDigits })
+    element.append(button)
+  }
+
+  element.addEventListener('click', (e) => {
+    const target = (e.target as HTMLElement).closest<HTMLElement>('.cell')
+    if (target) onSelect(Number(target.dataset.i))
+  })
+
+  function render(s: GameState): void {
+    const conflicts = findConflicts(s.values)
+    const sel = s.selected
+    const selValue = sel === null ? 0 : s.values[sel]!
+    for (let i = 0; i < CELLS; i++) {
+      const view = cells[i]!
+      const v = s.values[i]!
+      const given = s.givens[i] !== 0
+      const mask = s.notes[i]!
+      const cl = view.button.classList
+      cl.toggle('given', given)
+      cl.toggle('selected', sel === i)
+      cl.toggle('peer', sel !== null && sel !== i && sharesUnit(i, sel))
+      cl.toggle('same', selValue !== 0 && v === selValue && sel !== i)
+      cl.toggle('conflict', conflicts[i] === 1)
+      view.value.textContent = v === 0 ? '' : String(v)
+      view.notes.hidden = v !== 0 || mask === 0
+      if (!view.notes.hidden) {
+        for (let d = 0; d < 9; d++) view.noteDigits[d]!.textContent = mask & (1 << d) ? String(d + 1) : ''
+      }
+      view.button.setAttribute('aria-label', label(i, v, given, mask, conflicts[i] === 1))
+      view.button.setAttribute('aria-pressed', String(sel === i))
+    }
+  }
+
+  return { element, render }
+}
+
+function label(i: number, v: number, given: boolean, mask: number, conflict: boolean): string {
+  let text = `Row ${ROW[i]! + 1}, column ${COL[i]! + 1}, box ${BOX[i]! + 1}: `
+  if (v !== 0) text += `${given ? 'given ' : ''}${v}${conflict ? ', conflicts' : ''}`
+  else if (mask !== 0) text += `empty, notes ${[1, 2, 3, 4, 5, 6, 7, 8, 9].filter((d) => mask & (1 << (d - 1))).join(' ')}`
+  else text += 'empty'
+  return text
+}
