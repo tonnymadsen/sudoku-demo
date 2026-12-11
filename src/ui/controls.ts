@@ -1,3 +1,4 @@
+import { icon, type IconName } from './icons'
 import { digitCounts, stamping, type Action, type GameState } from '../game/state'
 
 export interface Controls {
@@ -5,11 +6,23 @@ export interface Controls {
   render(state: GameState): void
 }
 
-function button(label: string, className: string, attrs: Record<string, string> = {}): HTMLButtonElement {
+function button(
+  label: string,
+  className: string,
+  attrs: Record<string, string> = {},
+  iconName?: IconName,
+): HTMLButtonElement {
   const b = document.createElement('button')
   b.type = 'button'
   b.className = className
-  b.textContent = label
+  if (iconName) {
+    const text = document.createElement('span')
+    text.textContent = label
+    b.append(icon(iconName), text)
+    b.classList.add('stacked')
+  } else {
+    b.textContent = label
+  }
   for (const [k, v] of Object.entries(attrs)) b.setAttribute(k, v)
   return b
 }
@@ -21,14 +34,14 @@ export function createControls(dispatch: (a: Action) => void): Controls {
 
   const toolbar = document.createElement('div')
   toolbar.className = 'toolbar'
-  const undo = button('Undo', 'btn', { 'data-action': 'undo' })
-  const redo = button('Redo', 'btn', { 'data-action': 'redo' })
-  const notes = button('Notes', 'btn toggle', { 'data-action': 'notes', 'aria-pressed': 'false' })
+  const undo = button('Undo', 'btn', { 'data-action': 'undo' }, 'undo')
+  const redo = button('Redo', 'btn', { 'data-action': 'redo' }, 'redo')
+  const notes = button('Notes', 'btn toggle', { 'data-action': 'notes', 'aria-pressed': 'false' }, 'notes')
   const stamp = button('By digit', 'btn toggle', {
     'data-action': 'stamp',
     'aria-pressed': 'false',
     title: 'In notes mode: pick a digit, then tap cells to toggle that note',
-  })
+  }, 'grid')
   toolbar.append(undo, redo, notes, stamp)
 
   const pad = document.createElement('div')
@@ -39,7 +52,7 @@ export function createControls(dispatch: (a: Action) => void): Controls {
     digitButtons.push(b)
     pad.append(b)
   }
-  const erase = button('Erase', 'btn erase', { 'data-action': 'erase' })
+  const erase = button('Erase', 'btn erase', { 'data-action': 'erase' }, 'erase')
   pad.append(erase)
 
   undo.addEventListener('click', () => dispatch({ type: 'undo' }))

@@ -252,3 +252,11 @@ describe('hint panel', () => {
     expect(app.store.get().values).not.toEqual(before)
   })
 })
+
+describe('auto notes', () => {
+  it('key A fills the notes of all empty cells', () => {
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true, cancelable: true }))
+    expect(cell(2).querySelector('.notes')!.textContent).toBe('124')
+    expect(cell(0).querySelector<HTMLElement>('.notes')!.hidden).toBe(true) // a given
+  })
+})

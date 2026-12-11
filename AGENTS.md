@@ -2,7 +2,7 @@
 
 Graphical Sudoku game. Runs in a mobile browser and installs as a PWA. Offline-capable. Repo: `github.com/tonnymadsen/sudoku-demo` (public). Local folder: `Sudoko-demo` (sic).
 
-**Status: M0-M4 done (scaffold, engine, playable board, logic solver and hints, tier 3-4 techniques with Hard/Expert, timer, stats, autosave, themes, a11y, check/reveal). Next: M5 (polish, offline/PWA audit, docs).** Commands: `npm run dev`, `npm run build` (typecheck + build), `npm run typecheck`, `npm test` (all tests, re-runnable any time), `npm run bank` (regenerates the Expert bank, ~100 s), `npm run icons` (regenerates PWA PNGs from `public/icon.svg`; commit the output). Deploy is automatic: push to `main` runs `.github/workflows/deploy.yml` (test, build, publish to Pages) at https://tonnymadsen.github.io/sudoku-demo/. In `index.html` use `%BASE_URL%` for asset paths, never a hard-coded base.
+**Status: M0-M5 done; the planned v1 is complete. Further work comes from the backlog below.** Commands: `npm run dev`, `npm run build` (typecheck + build), `npm run typecheck`, `npm test` (all tests, re-runnable any time), `npm run bank` (regenerates the Expert bank, ~100 s), `npm run icons` (regenerates PWA PNGs from `public/icon.svg`; commit the output). Deploy is automatic: push to `main` runs `.github/workflows/deploy.yml` (test, build, publish to Pages) at https://tonnymadsen.github.io/sudoku-demo/. In `index.html` use `%BASE_URL%` for asset paths, never a hard-coded base.
 
 ## Requirements (fixed)
 
@@ -18,7 +18,7 @@ TypeScript + Vite, no UI framework. `vite-plugin-pwa`. Vitest for tests. Grid re
 ## v1 scope (decided)
 
 1. **Core**: new game by difficulty, select cell, number pad, erase, undo/redo, conflict highlighting, win detection.
-2. **Pencil marks**: notes mode toggle, auto-remove matching notes when a digit is placed. "By digit" toggle (default ON, only acts in notes mode): pick a digit on the pad, then tap cells to toggle that note in each (state: `stamp`, `activeDigit`, action `tap`).
+2. **Pencil marks**: Menu > "Fill all notes" (key `A`) fills every empty cell's notes with its candidates (one undo step; replaces existing notes); notes mode toggle, auto-remove matching notes when a digit is placed. "By digit" toggle (default ON, only acts in notes mode): pick a digit on the pad, then tap cells to toggle that note in each (state: `stamp`, `activeDigit`, action `tap`).
 3. **Hints** that name the technique and highlight the cells involved ("Hidden single: 5 in box 3"), not just reveal a digit. One tap highlights the step, a second tap applies it. Hints are free (not counted against stats). Needs the logical solver to record a step trace.
 4. **Check / reveal** (Menu): Check marks wrong digits, Reveal fills the solution (not counted as a win). Mistakes counter = wrong digits placed (not reduced by undo).
 5. **Timer**, Pause button (hides the board behind an overlay, blocks input; also auto-pauses when the tab is hidden), best and average time per difficulty (Menu > Statistics).
@@ -101,7 +101,15 @@ State is a plain serialisable object with an immutable-style undo stack (action 
 | M2 (done) | Playable board: core + number pad + notes + undo/redo + conflicts + win, mobile layout. Checked in headless Chromium at 390x844 (no scroll, 54 px pad targets) and 1280x800, light and dark |
 | M3 (done) | Logical solver tier 1-2, grader, difficulty selection (Easy/Medium), hints with explanations. Measured in Node: Easy ~3 ms, Medium ~67 ms avg (248 worst) per puzzle |
 | M4 (done) | Tier 3-4 techniques, Hard (live) and Expert (200-puzzle bank), timer/pause/stats, autosave/resume, themes, a11y, check/reveal. Node timings per puzzle: Easy 3 ms, Medium 41 ms, Hard 184 ms avg (860 worst), Expert 0.3 ms from the bank |
-| M5 | Polish, offline/PWA audit, icons, docs |
+| M5 (done) | Polish: icons on toolbar buttons, landscape and short-screen layouts, WCAG AA text contrast pass, theme-color follows theme, Fill all notes, README, CI actions bumped to Node 24 versions. Audit: installability errors none (CDP), app reloads and generates all four levels with the server stopped, no horizontal scroll from 320x568 to 844x390 |
+
+## Release checks (do these after UI or PWA changes)
+
+- `npm run build && npm test`.
+- `npx vite preview --port 4173`, open in Chromium at 390x844, 320x568 and 844x390: no horizontal scroll, board playable, buttons >= 44 px.
+- Offline: load once, stop the preview server, reload, start a game of each level. Installability: CDP `Page.getInstallabilityErrors` is empty.
+- Unregister the service worker and clear caches between preview builds, otherwise the old build is served.
+- Text contrast: keep body text and digits >= 4.5:1 against every cell background (selected, peer, same-digit, hint target, conflict).
 
 ## Conventions
 

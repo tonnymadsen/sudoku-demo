@@ -6,7 +6,7 @@ import { showDialog } from './dialog'
 
 const THEME_LABEL: Record<Theme, string> = { auto: 'Auto', light: 'Light', dark: 'Dark' }
 
-export type MenuResult = 'check' | 'reveal' | 'close'
+export type MenuResult = 'autonotes' | 'check' | 'reveal' | 'close'
 
 export interface MenuDeps {
   getSettings(): Settings
@@ -52,6 +52,7 @@ export async function showMenu(deps: MenuDeps): Promise<MenuResult> {
       'Menu',
       '',
       [
+        { label: 'Fill all notes', value: 'autonotes' },
         { label: 'Check for mistakes', value: 'check' },
         { label: 'Reveal solution', value: 'reveal' },
         { label: 'Statistics', value: 'stats' },
@@ -61,7 +62,7 @@ export async function showMenu(deps: MenuDeps): Promise<MenuResult> {
       ],
       { column: true },
     )
-    if (choice === 'check' || choice === 'reveal') return choice
+    if (choice === 'autonotes' || choice === 'check' || choice === 'reveal') return choice
     if (choice === 'stats') {
       await showDialog('Statistics', '', [{ label: 'Close', value: 'close', primary: true }], {
         body: statsTable(deps.getStats()),

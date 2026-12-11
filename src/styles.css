@@ -5,18 +5,19 @@
   --surface: light-dark(#ffffff, #1a1f2a);
   --fg: light-dark(#1d2433, #e6e9f0);
   --muted: light-dark(#667085, #9aa3b5);
+  --notes: light-dark(#434d61, #c0c8d6);
   --line: light-dark(#c8ccd6, #333b4d);
   --box: light-dark(#1d2433, #8791a8);
   --peer: light-dark(#e9eff9, #222a3a);
   --same: light-dark(#cfdffc, #2a3b63);
-  --sel: light-dark(#a9c6ff, #35538f);
-  --user: light-dark(#2a5bd7, #8fb1ff);
+  --sel: light-dark(#b9d0ff, #2a4070);
+  --user: light-dark(#1f4cbb, #8fb1ff);
   --bad: light-dark(#c62839, #ff8a95);
   --bad-bg: light-dark(#fde2e4, #4a2229);
-  --accent: light-dark(#2a5bd7, #8fb1ff);
+  --accent: light-dark(#1f4cbb, #8fb1ff);
   --on-accent: light-dark(#ffffff, #10172b);
   --hint-region: light-dark(#eef3ff, #232c42);
-  --hint-target: light-dark(#ffe7a8, #5a4818);
+  --hint-target: light-dark(#ffe7a8, #4d3d12);
   --btn: light-dark(#ffffff, #1f2533);
   --btn-border: light-dark(#c8ccd6, #3a4357);
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -39,6 +40,7 @@ body {
   background: var(--bg);
   color: var(--fg);
   touch-action: manipulation;
+  overscroll-behavior: none;
   -webkit-tap-highlight-color: transparent;
   user-select: none;
 }
@@ -67,8 +69,8 @@ h1 {
 }
 .heading {
   display: flex;
-  align-items: baseline;
-  gap: 8px;
+  flex-direction: column;
+  line-height: 1.15;
 }
 .level {
   color: var(--muted);
@@ -76,12 +78,15 @@ h1 {
 }
 .header-buttons {
   display: flex;
-  gap: 8px;
+  gap: 6px;
+}
+.header-buttons .btn {
+  padding: 0 12px;
 }
 
 .status {
   margin: 0;
-  min-height: 2.6em;
+  min-height: 1.4em;
   text-align: center;
   color: var(--muted);
   font-size: 0.9rem;
@@ -120,7 +125,7 @@ h1 {
 
 /* Board */
 .board {
-  --board: max(280px, min(100vw - 24px, 540px, 100dvh - 440px));
+  --board: max(280px, min(100vw - 24px, 540px, 100dvh - 380px));
   --cell: calc(var(--board) / 9);
   align-self: center;
   width: var(--board);
@@ -190,6 +195,11 @@ h1 {
 .cell.selected {
   background: var(--sel);
 }
+.cell.conflict.selected,
+.cell.wrong.selected {
+  background: var(--bad-bg);
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
 .cell.hint-pattern {
   box-shadow: inset 0 0 0 3px var(--accent);
 }
@@ -202,7 +212,7 @@ h1 {
   place-items: center;
   font-size: calc(var(--cell) * 0.3);
   font-weight: 500;
-  color: var(--muted);
+  color: var(--notes);
 }
 .notes[hidden] {
   display: none;
@@ -288,7 +298,23 @@ h1 {
   color: var(--on-accent);
 }
 .pad .erase {
-  font-size: 1rem;
+  font-size: 0.8rem;
+}
+.btn.stacked {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-height: 52px;
+  font-size: 0.75rem;
+  line-height: 1.1;
+}
+.pad .btn.stacked {
+  font-size: 0.75rem;
+}
+.btn.stacked svg {
+  flex: none;
 }
 .controls.notes-on .pad .digit {
   font-size: 1rem;
@@ -324,6 +350,47 @@ h1 {
   display: flex;
   gap: 8px;
   justify-content: flex-end;
+}
+
+/* Short portrait screens: tighten spacing so the board stays playable without scrolling. */
+@media (max-height: 700px) and (orientation: portrait) {
+  .app {
+    gap: 8px;
+  }
+  .board {
+    --board: max(252px, min(100vw - 24px, 540px, 100dvh - 330px));
+  }
+  .pad .btn {
+    min-height: 46px;
+  }
+  .btn.stacked {
+    min-height: 46px;
+  }
+}
+
+/* Phones held sideways: board on the left, everything else on the right. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .app {
+    max-width: 960px;
+    display: grid;
+    grid-template-columns: auto minmax(280px, 1fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 16px;
+    row-gap: 8px;
+    align-content: start;
+  }
+  .app > header,
+  .app > .meta,
+  .app > .bottom {
+    grid-column: 2;
+  }
+  .app > .board-wrap {
+    grid-column: 1;
+    grid-row: 1 / span 3;
+  }
+  .board {
+    --board: max(220px, min(100dvh - 24px, 100vw - 340px));
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

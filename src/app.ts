@@ -267,7 +267,8 @@ export function mountApp(root: HTMLElement, deps: AppDeps): App {
       getStats: () => stats,
     })
     dispatch({ type: 'resume' })
-    if (choice === 'check') dispatch({ type: 'check' })
+    if (choice === 'autonotes') dispatch({ type: 'autoNotes' })
+    else if (choice === 'check') dispatch({ type: 'check' })
     else if (choice === 'reveal') {
       const ok = await showDialog('Reveal the solution?', 'This ends the game without counting as a win.', [
         { label: 'Cancel', value: 'cancel' },
@@ -304,6 +305,7 @@ export function mountApp(root: HTMLElement, deps: AppDeps): App {
     else if (e.key === 'ArrowRight') dispatch({ type: 'move', dr: 0, dc: 1 })
     else if (e.key === 'n' || e.key === 'N') dispatch({ type: 'toggleNotes' })
     else if (e.key === 'h' || e.key === 'H') dispatch({ type: 'hint' })
+    else if (e.key === 'a' || e.key === 'A') dispatch({ type: 'autoNotes' })
     else if (e.key === 'p' || e.key === 'P') dispatch({ type: store.get().paused ? 'resume' : 'pause' })
     else if (e.key === 'Escape') {
       dispatch(store.get().hint ? { type: 'dismissHint' } : { type: 'select', cell: null })

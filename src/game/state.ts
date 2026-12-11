@@ -1,4 +1,4 @@
-import { BOX, CELLS, COL, PEERS, ROW, UNITS, isSolved, type Grid } from '../engine'
+import { BOX, CELLS, COL, PEERS, ROW, UNITS, createBoard, isSolved, type Grid } from '../engine'
 import { computeHint, type Hint } from './hint'
 
 /** Copy of the player-editable parts, for undo/redo. */
@@ -57,6 +57,8 @@ export type Action =
   | { type: 'hint' }
   | { type: 'dismissHint' }
   | { type: 'check' }
+  /** Fill every empty cell's notes with its candidates (replaces existing notes). */
+  | { type: 'autoNotes' }
   /** Fill in the solution. Ends the game without counting as a win. */
   | { type: 'reveal' }
   /** Advance the clock by `ms` (ignored while paused or solved). */
@@ -135,7 +137,7 @@ function applyHint(s: GameState, hint: Hint): GameState {
 
 /** Actions that do nothing while the game is paused. */
 const BLOCKED_WHILE_PAUSED = new Set<Action['type']>([
-  'select', 'tap', 'toggleStamp', 'move', 'toggleNotes', 'digit', 'erase', 'undo', 'redo', 'hint', 'dismissHint', 'check', 'reveal',
+  'select', 'tap', 'toggleStamp', 'move', 'toggleNotes', 'digit', 'erase', 'undo', 'redo', 'hint', 'dismissHint', 'check', 'autoNotes', 'reveal',
 ])
 
 /** True when two states differ only in the clock (so the board need not be redrawn). */
@@ -271,6 +273,12 @@ export function reduce(s: GameState, a: Action): GameState {
 
     case 'check':
       return s.solved ? s : { ...s, checked: wrongCells(s), hint: null }
+
+    case 'autoNotes': {
+      if (s.solved) return s
+      const notes = Uint16Array.from(createBoard(s.values, s.elim).cand)
+      return notes.every((m, i) => m === s.notes[i]) ? s : commit(s, s.values, notes)
+    }
 
     case 'reveal':
       if (s.solved) return s

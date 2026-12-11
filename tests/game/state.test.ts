@@ -236,3 +236,28 @@ describe('clock and pause', () => {
     expect(n).toMatchObject({ elapsedMs: 0, mistakes: 0, paused: false })
   })
 })
+
+describe('auto notes', () => {
+  it('fills every empty cell with its candidates, leaves filled cells empty, and is one undo step', () => {
+    const s = run(fresh(), { type: 'autoNotes' })
+    const bits = (...d: number[]) => d.reduce((m, x) => m | (1 << (x - 1)), 0)
+    expect(s.notes[2]).toBe(bits(1, 2, 4)) // r1c3: row has 5,3,7; column has 8; box has 5,3,6,9,8
+    expect(s.notes[0]).toBe(0) // a given
+    expect(s.undo).toHaveLength(1)
+    expect(run(s, { type: 'undo' }).notes.every((m) => m === 0)).toBe(true)
+    expect(run(s, { type: 'autoNotes' })).toBe(s) // already filled: no new undo step
+  })
+
+  it('reflects digits placed since, and replaces stale manual notes', () => {
+    let s = run(fresh(), ...put(2, 4))
+    s = run(s, { type: 'toggleNotes' }, { type: 'toggleStamp' }, ...put(3, 9), { type: 'autoNotes' })
+    expect(s.notes[2]).toBe(0)
+    expect(s.notes[3] & (1 << 3)).toBe(0) // 4 now excluded: it is in row 1
+    expect(s.notes[3] & (1 << 8)).toBe(0) // 9 was a manual note but box 2 already has a 9
+  })
+
+  it('is blocked while paused', () => {
+    const p = run(fresh(), { type: 'pause' })
+    expect(run(p, { type: 'autoNotes' })).toBe(p)
+  })
+})

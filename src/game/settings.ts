@@ -32,4 +32,8 @@ export function saveSettings(store: KeyValueStore | null, settings: Settings): v
 export function applyTheme(theme: Theme, root: HTMLElement = document.documentElement): void {
   if (theme === 'auto') delete root.dataset.theme
   else root.dataset.theme = theme
+  // Match the browser/PWA title bar to the page background.
+  const bg = getComputedStyle(root).getPropertyValue('--bg').trim()
+  const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]:not([media])')
+  if (meta && bg) meta.content = bg
 }
