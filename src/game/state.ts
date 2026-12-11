@@ -16,6 +16,10 @@ export interface GameState {
   notes: Uint16Array
   selected: number | null
   notesMode: boolean
+  /** "Digit first" notes: pick a digit, then tap cells to toggle that note. Needs notesMode. */
+  stamp: boolean
+  /** Digit picked for stamping, or null. */
+  activeDigit: number | null
   undo: Snapshot[]
   redo: Snapshot[]
   solved: boolean
@@ -24,6 +28,9 @@ export interface GameState {
 export type Action =
   | { type: 'new'; givens: Grid; solution: Grid }
   | { type: 'select'; cell: number | null }
+  /** A tap on a cell: selects it, and in stamp mode also toggles the active digit's note. */
+  | { type: 'tap'; cell: number }
+  | { type: 'toggleStamp' }
   | { type: 'move'; dr: number; dc: number }
   | { type: 'digit'; digit: number }
   | { type: 'erase' }
@@ -39,6 +46,8 @@ export function newGameState(givens: Grid, solution: Grid): GameState {
     notes: new Uint16Array(CELLS),
     selected: null,
     notesMode: false,
+    stamp: false,
+    activeDigit: null,
     undo: [],
     redo: [],
     solved: false,
@@ -59,6 +68,11 @@ function commit(s: GameState, values: Grid, notes: Uint16Array): GameState {
   }
 }
 
+/** True when cell taps toggle the active digit's note. */
+export function stamping(s: GameState): boolean {
+  return s.notesMode && s.stamp && s.activeDigit !== null
+}
+
 /** Pure reducer. Returns the same object when an action changes nothing. */
 export function reduce(s: GameState, a: Action): GameState {
   switch (a.type) {
@@ -67,6 +81,17 @@ export function reduce(s: GameState, a: Action): GameState {
 
     case 'select':
       return a.cell === s.selected ? s : { ...s, selected: a.cell }
+
+    case 'tap': {
+      const picked = a.cell !== s.selected ? { ...s, selected: a.cell } : s
+      if (!stamping(s) || s.solved || s.givens[a.cell] !== 0 || s.values[a.cell] !== 0) return picked
+      const notes = s.notes.slice()
+      notes[a.cell]! ^= 1 << (s.activeDigit! - 1)
+      return { ...commit(s, s.values, notes), selected: a.cell }
+    }
+
+    case 'toggleStamp':
+      return { ...s, stamp: !s.stamp, activeDigit: null }
 
     case 'move': {
       if (s.selected === null) return { ...s, selected: 40 }
@@ -77,9 +102,10 @@ export function reduce(s: GameState, a: Action): GameState {
     }
 
     case 'toggleNotes':
-      return { ...s, notesMode: !s.notesMode }
+      return { ...s, notesMode: !s.notesMode, activeDigit: null }
 
     case 'digit': {
+      if (s.notesMode && s.stamp) return { ...s, activeDigit: s.activeDigit === a.digit ? null : a.digit }
       const cell = s.selected
       if (s.solved || cell === null || s.givens[cell] !== 0) return s
       const bit = 1 << (a.digit - 1)

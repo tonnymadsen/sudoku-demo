@@ -1,4 +1,4 @@
-import { digitCounts, type Action, type GameState } from '../game/state'
+import { digitCounts, stamping, type Action, type GameState } from '../game/state'
 
 export interface Controls {
   element: HTMLElement
@@ -24,7 +24,12 @@ export function createControls(dispatch: (a: Action) => void): Controls {
   const undo = button('Undo', 'btn', { 'data-action': 'undo' })
   const redo = button('Redo', 'btn', { 'data-action': 'redo' })
   const notes = button('Notes', 'btn toggle', { 'data-action': 'notes', 'aria-pressed': 'false' })
-  toolbar.append(undo, redo, notes)
+  const stamp = button('By digit', 'btn toggle', {
+    'data-action': 'stamp',
+    'aria-pressed': 'false',
+    title: 'In notes mode: pick a digit, then tap cells to toggle that note',
+  })
+  toolbar.append(undo, redo, notes, stamp)
 
   const pad = document.createElement('div')
   pad.className = 'pad'
@@ -40,6 +45,7 @@ export function createControls(dispatch: (a: Action) => void): Controls {
   undo.addEventListener('click', () => dispatch({ type: 'undo' }))
   redo.addEventListener('click', () => dispatch({ type: 'redo' }))
   notes.addEventListener('click', () => dispatch({ type: 'toggleNotes' }))
+  stamp.addEventListener('click', () => dispatch({ type: 'toggleStamp' }))
   erase.addEventListener('click', () => dispatch({ type: 'erase' }))
   pad.addEventListener('click', (e) => {
     const target = (e.target as HTMLElement).closest<HTMLElement>('[data-digit]')
@@ -52,10 +58,13 @@ export function createControls(dispatch: (a: Action) => void): Controls {
     undo.disabled = s.undo.length === 0
     redo.disabled = s.redo.length === 0
     notes.setAttribute('aria-pressed', String(s.notesMode))
+    stamp.disabled = !s.notesMode
+    stamp.setAttribute('aria-pressed', String(s.stamp))
     element.classList.toggle('notes-on', s.notesMode)
     const counts = digitCounts(s.values)
     digitButtons.forEach((b, i) => {
       b.disabled = counts[i + 1]! >= 9
+      b.setAttribute('aria-pressed', String(stamping(s) && s.activeDigit === i + 1))
     })
   }
 

@@ -111,3 +111,18 @@ describe('app', () => {
     expect(document.querySelector('dialog')?.textContent).toContain('Solved!')
   })
 })
+
+describe('digit-first notes', () => {
+  it('is only available in notes mode; pick a digit then tap cells', () => {
+    expect(action('stamp').disabled).toBe(true)
+    action('notes').click()
+    action('stamp').click()
+    digit(6).click()
+    expect(digit(6).getAttribute('aria-pressed')).toBe('true')
+    for (const i of [2, 3, 5]) cell(i).click()
+    for (const i of [2, 3, 5]) expect(cell(i).querySelector('.notes')!.textContent).toBe('6')
+    expect(text(2)).toBe('')
+    cell(3).click()
+    expect(cell(3).querySelector<HTMLElement>('.notes')!.hidden).toBe(true)
+  })
+})

@@ -132,3 +132,44 @@ describe('helpers', () => {
     expect(digitCounts(parseGrid(SOLUTION)).slice(1)).toEqual(Array(9).fill(9))
   })
 })
+
+describe('digit-first notes (stamp)', () => {
+  const stampMode = () => run(fresh(), { type: 'toggleNotes' }, { type: 'toggleStamp' })
+
+  it('picks a digit, then each tapped empty cell toggles that note', () => {
+    let s = run(stampMode(), { type: 'digit', digit: 4 })
+    expect(s.activeDigit).toBe(4)
+    expect(s.undo).toHaveLength(0)
+    s = run(s, { type: 'tap', cell: 2 }, { type: 'tap', cell: 3 }, { type: 'tap', cell: 5 })
+    expect([s.notes[2], s.notes[3], s.notes[5]]).toEqual([8, 8, 8])
+    s = run(s, { type: 'tap', cell: 3 })
+    expect(s.notes[3]).toBe(0)
+    expect(s.selected).toBe(3)
+  })
+
+  it('leaves givens and filled cells alone, and a second pick of the same digit deselects', () => {
+    let s = run(stampMode(), { type: 'digit', digit: 4 }, { type: 'tap', cell: 0 })
+    expect(s.notes[0]).toBe(0)
+    expect(s.selected).toBe(0)
+    s = run(s, { type: 'digit', digit: 4 })
+    expect(s.activeDigit).toBeNull()
+    expect(run(s, { type: 'tap', cell: 2 }).notes[2]).toBe(0)
+  })
+
+  it('each stamped note is undoable, and normal taps only select', () => {
+    let s = run(stampMode(), { type: 'digit', digit: 4 }, { type: 'tap', cell: 2 }, { type: 'tap', cell: 3 })
+    s = run(s, { type: 'undo' })
+    expect(s.notes[3]).toBe(0)
+    expect(s.notes[2]).toBe(8)
+    const plain = run(fresh(), { type: 'tap', cell: 2 })
+    expect(plain.selected).toBe(2)
+    expect(plain.undo).toHaveLength(0)
+  })
+
+  it('does nothing special when notes mode is off, and turning notes off clears the pick', () => {
+    let s = run(stampMode(), { type: 'digit', digit: 4 }, { type: 'toggleNotes' })
+    expect(s.activeDigit).toBeNull()
+    s = run(s, ...put(2, 7))
+    expect(s.values[2]).toBe(7)
+  })
+})

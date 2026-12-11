@@ -200,7 +200,7 @@ h1 {
 }
 .toolbar {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(4, 1fr);
   gap: 8px;
 }
 .pad {
@@ -212,6 +212,11 @@ h1 {
   min-height: 54px;
   font-size: 1.35rem;
   padding: 0;
+}
+.controls.notes-on .pad .digit[aria-pressed='true'] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }
 .pad .erase {
   font-size: 1rem;

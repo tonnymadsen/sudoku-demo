@@ -18,7 +18,7 @@ TypeScript + Vite, no UI framework. `vite-plugin-pwa`. Vitest for tests. Grid re
 ## v1 scope (decided)
 
 1. **Core**: new game by difficulty, select cell, number pad, erase, undo/redo, conflict highlighting, win detection.
-2. **Pencil marks**: notes mode toggle, auto-remove matching notes when a digit is placed.
+2. **Pencil marks**: notes mode toggle, auto-remove matching notes when a digit is placed. "By digit" toggle (notes mode only): pick a digit on the pad, then tap cells to toggle that note in each (state: `stamp`, `activeDigit`, action `tap`).
 3. **Hints** that name the technique and highlight the cells involved ("Hidden single: 5 in box 3"), not just reveal a digit. One tap highlights the step, a second tap applies it. Hints are free (not counted against stats). Needs the logical solver to record a step trace.
 4. **Check / reveal** solution, mistakes counter.
 5. **Timer**, pause (hides board), best time per difficulty.

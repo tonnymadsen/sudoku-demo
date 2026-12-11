@@ -1,5 +1,5 @@
 import { BOX, CELLS, COL, ROW } from '../engine'
-import { findConflicts, sharesUnit, type GameState } from '../game/state'
+import { findConflicts, sharesUnit, stamping, type GameState } from '../game/state'
 
 export interface Board {
   element: HTMLElement
@@ -52,7 +52,7 @@ export function createBoard(onSelect: (cell: number) => void): Board {
   function render(s: GameState): void {
     const conflicts = findConflicts(s.values)
     const sel = s.selected
-    const selValue = sel === null ? 0 : s.values[sel]!
+    const selValue = stamping(s) ? s.activeDigit! : sel === null ? 0 : s.values[sel]!
     for (let i = 0; i < CELLS; i++) {
       const view = cells[i]!
       const v = s.values[i]!

@@ -38,7 +38,7 @@ export function mountApp(root: HTMLElement, deps: AppDeps): App {
   newButton.textContent = 'New game'
   header.append(title, newButton)
 
-  const board = createBoard((cell) => dispatch({ type: 'select', cell }))
+  const board = createBoard((cell) => dispatch({ type: 'tap', cell }))
   const controls = createControls(dispatch)
   const status = document.createElement('p')
   status.className = 'status'
