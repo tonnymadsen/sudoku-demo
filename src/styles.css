@@ -214,6 +214,18 @@ h1 {
   font-weight: 500;
   color: var(--notes);
 }
+.notes span {
+  display: grid;
+  place-items: center;
+  width: 1.1em;
+  height: 1.1em;
+  border-radius: 50%;
+}
+.notes span.hl {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 700;
+}
 .notes[hidden] {
   display: none;
 }
