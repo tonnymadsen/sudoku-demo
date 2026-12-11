@@ -322,3 +322,15 @@ describe('by digit without notes', () => {
     expect(root.querySelector('.cell[data-i="2"]')!.classList.contains('note-hit')).toBe(false)
   })
 })
+
+describe('notes toggle keeps the picked digit', () => {
+  it('the pad digit stays selected when switching Notes on and off', () => {
+    action('stamp').click() // by digit on
+    digit(6).click()
+    expect(digit(6).getAttribute('aria-pressed')).toBe('true')
+    action('notes').click()
+    expect(digit(6).getAttribute('aria-pressed')).toBe('true')
+    action('notes').click()
+    expect(digit(6).getAttribute('aria-pressed')).toBe('true')
+  })
+})

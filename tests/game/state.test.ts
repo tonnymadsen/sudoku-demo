@@ -175,10 +175,19 @@ describe('digit-first notes (stamp)', () => {
     expect(plain.undo).toHaveLength(0)
   })
 
-  it('turning notes off clears the pick; with by-digit off, digits go straight into the selected cell', () => {
-    let s = run(stampMode(), { type: 'digit', digit: 4 }, { type: 'toggleNotes' })
-    expect(s.activeDigit).toBeNull()
-    s = run(s, { type: 'toggleStamp' }, ...put(2, 7))
+  it('toggling notes keeps the picked digit, and the same taps then place it instead of noting it', () => {
+    let s = run(stampMode(), { type: 'digit', digit: 4 }, { type: 'tap', cell: 2 })
+    expect(s.notes[2]).toBe(1 << 3)
+    s = run(s, { type: 'toggleNotes' })
+    expect(s.activeDigit).toBe(4)
+    s = run(s, { type: 'tap', cell: 3 })
+    expect(s.values[3]).toBe(4)
+    s = run(s, { type: 'toggleNotes' })
+    expect(s.activeDigit).toBe(4)
+  })
+
+  it('with by-digit off, digits go straight into the selected cell', () => {
+    let s = run(stampMode(), { type: 'toggleNotes' }, { type: 'toggleStamp' }, ...put(2, 7))
     expect(s.values[2]).toBe(7)
   })
 

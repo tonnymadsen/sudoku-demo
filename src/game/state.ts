@@ -225,7 +225,7 @@ export function reduce(s: GameState, a: Action): GameState {
     }
 
     case 'toggleNotes':
-      return { ...s, notesMode: !s.notesMode, activeDigit: null }
+      return { ...s, notesMode: !s.notesMode } // the picked digit stays picked
 
     case 'digit': {
       if (s.stamp) return { ...s, activeDigit: s.activeDigit === a.digit ? null : a.digit }
