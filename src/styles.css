@@ -14,6 +14,8 @@
   --bad-bg: #fde2e4;
   --accent: #2a5bd7;
   --on-accent: #ffffff;
+  --hint-region: #eef3ff;
+  --hint-target: #ffe7a8;
   --btn: #ffffff;
   --btn-border: #c8ccd6;
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -35,6 +37,8 @@
     --bad-bg: #4a2229;
     --accent: #8fb1ff;
     --on-accent: #10172b;
+    --hint-region: #232c42;
+    --hint-target: #5a4818;
     --btn: #1f2533;
     --btn-border: #3a4357;
   }
@@ -77,10 +81,23 @@ h1 {
   font-size: 1.4rem;
   letter-spacing: 0.02em;
 }
+.heading {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.level {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.header-buttons {
+  display: flex;
+  gap: 8px;
+}
 
 .status {
   margin: 0;
-  min-height: 1.25em;
+  min-height: 2.6em;
   text-align: center;
   color: var(--muted);
   font-size: 0.9rem;
@@ -119,7 +136,7 @@ h1 {
 
 /* Board */
 .board {
-  --board: max(280px, min(100vw - 24px, 540px, 100dvh - 340px));
+  --board: max(280px, min(100vw - 24px, 540px, 100dvh - 390px));
   --cell: calc(var(--board) / 9);
   align-self: center;
   width: var(--board);
@@ -170,12 +187,21 @@ h1 {
 .cell.same {
   background: var(--same);
 }
+.cell.hint-region {
+  background: var(--hint-region);
+}
+.cell.hint-target {
+  background: var(--hint-target);
+}
 .cell.conflict {
   color: var(--bad);
   background: var(--bad-bg);
 }
 .cell.selected {
   background: var(--sel);
+}
+.cell.hint-pattern {
+  box-shadow: inset 0 0 0 3px var(--accent);
 }
 
 .notes {
@@ -197,6 +223,10 @@ h1 {
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+.toolbar .btn {
+  padding: 0 4px;
+  font-size: 0.95rem;
 }
 .toolbar {
   display: grid;

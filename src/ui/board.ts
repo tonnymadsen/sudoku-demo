@@ -1,4 +1,5 @@
 import { BOX, CELLS, COL, ROW } from '../engine'
+import { hintCells } from '../game/hint'
 import { findConflicts, sharesUnit, stamping, type GameState } from '../game/state'
 
 export interface Board {
@@ -52,6 +53,10 @@ export function createBoard(onSelect: (cell: number) => void): Board {
   function render(s: GameState): void {
     const conflicts = findConflicts(s.values)
     const sel = s.selected
+    const hint = s.hint ? hintCells(s.hint) : null
+    const hintPattern = new Set(hint?.pattern)
+    const hintRegion = new Set(hint?.region)
+    const hintTargets = new Set(hint?.targets)
     const selValue = stamping(s) ? s.activeDigit! : sel === null ? 0 : s.values[sel]!
     for (let i = 0; i < CELLS; i++) {
       const view = cells[i]!
@@ -64,6 +69,9 @@ export function createBoard(onSelect: (cell: number) => void): Board {
       cl.toggle('peer', sel !== null && sel !== i && sharesUnit(i, sel))
       cl.toggle('same', selValue !== 0 && v === selValue && sel !== i)
       cl.toggle('conflict', conflicts[i] === 1)
+      cl.toggle('hint-region', hintRegion.has(i))
+      cl.toggle('hint-target', hintTargets.has(i))
+      cl.toggle('hint-pattern', hintPattern.has(i))
       view.value.textContent = v === 0 ? '' : String(v)
       view.notes.hidden = v !== 0 || mask === 0
       if (!view.notes.hidden) {

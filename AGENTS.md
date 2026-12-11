@@ -2,7 +2,7 @@
 
 Graphical Sudoku game. Runs in a mobile browser and installs as a PWA. Offline-capable. Repo: `github.com/tonnymadsen/sudoku-demo` (public). Local folder: `Sudoko-demo` (sic).
 
-**Status: M0 (scaffold), M1 (engine) and M2 (playable board) done. Next: M3 (logical solver, grader, difficulty, hints).** Commands: `npm run dev`, `npm run build` (typecheck + build), `npm run typecheck`, `npm test` (all tests, re-runnable any time), `npm run icons` (regenerates PWA PNGs from `public/icon.svg`; commit the output). Deploy is automatic: push to `main` runs `.github/workflows/deploy.yml` (test, build, publish to Pages) at https://tonnymadsen.github.io/sudoku-demo/. In `index.html` use `%BASE_URL%` for asset paths, never a hard-coded base.
+**Status: M0 (scaffold), M1 (engine), M2 (playable board) and M3 (logic solver, grader, levels, hints) done. Next: M4 (tier 3-4 techniques, Hard/Expert levels with Expert bank, timer, stats, autosave, themes, a11y).** Commands: `npm run dev`, `npm run build` (typecheck + build), `npm run typecheck`, `npm test` (all tests, re-runnable any time), `npm run icons` (regenerates PWA PNGs from `public/icon.svg`; commit the output). Deploy is automatic: push to `main` runs `.github/workflows/deploy.yml` (test, build, publish to Pages) at https://tonnymadsen.github.io/sudoku-demo/. In `index.html` use `%BASE_URL%` for asset paths, never a hard-coded base.
 
 ## Requirements (fixed)
 
@@ -18,7 +18,7 @@ TypeScript + Vite, no UI framework. `vite-plugin-pwa`. Vitest for tests. Grid re
 ## v1 scope (decided)
 
 1. **Core**: new game by difficulty, select cell, number pad, erase, undo/redo, conflict highlighting, win detection.
-2. **Pencil marks**: notes mode toggle, auto-remove matching notes when a digit is placed. "By digit" toggle (notes mode only): pick a digit on the pad, then tap cells to toggle that note in each (state: `stamp`, `activeDigit`, action `tap`).
+2. **Pencil marks**: notes mode toggle, auto-remove matching notes when a digit is placed. "By digit" toggle (default ON, only acts in notes mode): pick a digit on the pad, then tap cells to toggle that note in each (state: `stamp`, `activeDigit`, action `tap`).
 3. **Hints** that name the technique and highlight the cells involved ("Hidden single: 5 in box 3"), not just reveal a digit. One tap highlights the step, a second tap applies it. Hints are free (not counted against stats). Needs the logical solver to record a step trace.
 4. **Check / reveal** solution, mistakes counter.
 5. **Timer**, pause (hides board), best time per difficulty.
@@ -69,10 +69,11 @@ TypeScript + Vite, no UI framework. `vite-plugin-pwa`. Vitest for tests. Grid re
 ```
 src/
   engine/      grid.ts (units, peers, bit ops), solver.ts, generator.ts, rng.ts, index.ts (barrel; import the engine via `src/engine`).
-               Planned: logic/ (one file per technique), grader.ts, bank.ts
+               logic/ (board.ts candidates + applyStep, types.ts, singles.ts, intersections.ts, subsets.ts, index.ts = TECHNIQUES list + solveLogically), difficulty.ts (levels, gradePuzzle, generateLevel).
+               Planned: bank.ts
   worker/      generate.worker.ts (puzzle generation off the main thread)
   game/        state.ts (pure reducer: select/move/digit/erase/notes/undo/redo/new), store.ts (tiny store),
-               generate.ts (worker client). Planned: persistence.ts, stats.ts
+               hint.ts (computeHint), generate.ts (worker client). Planned: persistence.ts, stats.ts
   ui/          board.ts (cells updated in place), controls.ts (toolbar + number pad), dialog.ts. Planned: theme, a11y
   app.ts       mountApp(root, { generate }): wires store, UI, keyboard, new-game and win flow (generator is injected so tests can stub it)
   main.ts, styles.css
@@ -98,7 +99,7 @@ State is a plain serialisable object with an immutable-style undo stack (action 
 | M0 (done) | Scaffold Vite + TS + Vitest + PWA plugin; GitHub Actions deploy to Pages; blank installable app live |
 | M1 (done) | Engine: grid, fast solver, uniqueness, generator (no grading yet), tests. Measured: ~8 ms/puzzle avg (38 ms worst) in Node; 120 ms to solve the adversarial brute-force puzzle |
 | M2 (done) | Playable board: core + number pad + notes + undo/redo + conflicts + win, mobile layout. Checked in headless Chromium at 390x844 (no scroll, 54 px pad targets) and 1280x800, light and dark |
-| M3 | Logical solver tier 1-2, grader, difficulty selection, hints with explanations |
+| M3 (done) | Logical solver tier 1-2, grader, difficulty selection (Easy/Medium), hints with explanations. Measured in Node: Easy ~3 ms, Medium ~67 ms avg (248 worst) per puzzle |
 | M4 | Tier 3-4 techniques, Expert bank, timer/pause/stats, autosave, themes, a11y, keyboard |
 | M5 | Polish, offline/PWA audit, icons, docs |
 
@@ -108,6 +109,13 @@ State is a plain serialisable object with an immutable-style undo stack (action 
 - Engine code is pure and deterministic given an RNG seed. No `Math.random()` inside the engine.
 - Keep this file current: record decisions, changed scope and gotchas here as they happen.
 - Commit small, one concern per commit.
+
+## Logic, grading and hints (as built)
+
+- `solveLogically(values, maxTier)` runs TECHNIQUES cheapest-first, restarting after each step, and never guesses. Tier 1: naked/hidden single. Tier 2: pointing pair/triple, box/line reduction, naked pair, hidden pair. New techniques = one `Technique` object (`find(board)` returns a Step that must change something) added to `TECHNIQUES` in tier order; add a hand-built-candidates test in `tests/engine/logic.test.ts`.
+- Levels (`engine/difficulty.ts`): Easy = singles only (clue floor 32); Medium = needs a tier 2 step (floor 26). `generateLevel` digs holes while keeping the puzzle logic-solvable within the level's tier (logic-solvable implies unique), then retries until the grade matches. Hard/Expert are added in M4 when tier 3-4 exists.
+- Hints (`game/hint.ts`): wrong digits first (compared to the solution), otherwise the first logical step from the real board plus `state.elim` (eliminations from already-applied hints; part of undo snapshots). First Hint request highlights (`hint-pattern`, `hint-region`, `hint-target` classes) and explains in the status line; second applies as one undo step. Any board change, undo or Esc drops a pending hint. Applying an elimination hint also strips those digits from the player's notes.
+- UI: header shows Hint/Apply and New game; New game opens a difficulty dialog (warns if progress would be lost).
 
 ## Open questions
 

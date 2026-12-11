@@ -12,6 +12,8 @@ export interface GenerateOptions {
   symmetric?: boolean
   /** Never go below this many clues. Default 17 (the proven minimum for uniqueness). */
   minClues?: number
+  /** Extra acceptance test run on each unique candidate puzzle; a removal is kept only if it passes. */
+  keep?: (puzzle: Grid) => boolean
 }
 
 /** A uniformly random complete valid grid. */
@@ -49,7 +51,7 @@ export function generatePuzzle(rng: Rng, options: GenerateOptions = {}): Generat
 
     const saved = cells.map((c) => puzzle[c]!)
     for (const c of cells) puzzle[c] = 0
-    if (countSolutions(puzzle, 2) === 1) {
+    if (countSolutions(puzzle, 2) === 1 && (options.keep?.(puzzle) ?? true)) {
       clues -= cells.length
     } else {
       cells.forEach((c, n) => (puzzle[c] = saved[n]!))

@@ -7,6 +7,7 @@ const SOLUTION = '53467891267219534819834256785976142342685379171392485696153728
 
 const fresh = () => newGameState(parseGrid(PUZZLE), parseGrid(SOLUTION))
 const run = (s: GameState, ...actions: Action[]) => actions.reduce(reduce, s)
+const PLAIN_NOTES: Action[] = [{ type: 'toggleNotes' }, { type: 'toggleStamp' }] // notes mode with "by digit" off
 const put = (cell: number, digit: number): Action[] => [
   { type: 'select', cell },
   { type: 'digit', digit },
@@ -52,7 +53,7 @@ describe('placing digits', () => {
 
 describe('notes', () => {
   it('toggles a note and ignores notes on filled cells', () => {
-    let s = run(fresh(), { type: 'toggleNotes' }, ...put(2, 1), { type: 'digit', digit: 2 })
+    let s = run(fresh(), ...PLAIN_NOTES, ...put(2, 1), { type: 'digit', digit: 2 })
     expect(s.notes[2]).toBe(0b11)
     s = run(s, { type: 'digit', digit: 1 })
     expect(s.notes[2]).toBe(0b10)
@@ -61,7 +62,7 @@ describe('notes', () => {
   })
 
   it('placing a digit clears that cell and removes the digit from peer notes only', () => {
-    let s = run(fresh(), { type: 'toggleNotes' })
+    let s = run(fresh(), ...PLAIN_NOTES)
     // cell 3 shares row 0 with cell 2; cell 72 shares nothing with cell 2
     for (const c of [2, 3, 72]) s = run(s, ...put(c, 4), ...put(c, 6))
     s = run(s, { type: 'toggleNotes' }, ...put(2, 4))
@@ -71,7 +72,7 @@ describe('notes', () => {
   })
 
   it('erase clears the digit first, then the notes', () => {
-    let s = run(fresh(), { type: 'toggleNotes' }, ...put(2, 4), { type: 'toggleNotes' }, ...put(3, 6))
+    let s = run(fresh(), ...PLAIN_NOTES, ...put(2, 4), { type: 'toggleNotes' }, ...put(3, 6))
     s = run(s, { type: 'select', cell: 2 }, { type: 'digit', digit: 4 })
     expect(s.values[2]).toBe(4)
     s = run(s, { type: 'erase' })
@@ -100,7 +101,7 @@ describe('undo / redo', () => {
   })
 
   it('undo restores peer notes removed by auto-clean', () => {
-    let s = run(fresh(), { type: 'toggleNotes' }, ...put(3, 4), { type: 'toggleNotes' }, ...put(2, 4))
+    let s = run(fresh(), ...PLAIN_NOTES, ...put(3, 4), { type: 'toggleNotes' }, ...put(2, 4))
     expect(s.notes[3]).toBe(0)
     s = run(s, { type: 'undo' })
     expect(s.notes[3]).toBe(1 << 3)
@@ -134,7 +135,13 @@ describe('helpers', () => {
 })
 
 describe('digit-first notes (stamp)', () => {
-  const stampMode = () => run(fresh(), { type: 'toggleNotes' }, { type: 'toggleStamp' })
+  it('is on by default and survives a new game', () => {
+    expect(fresh().stamp).toBe(true)
+    const off = run(fresh(), { type: 'toggleStamp' })
+    expect(reduce(off, { type: 'new', givens: off.givens, solution: off.solution }).stamp).toBe(false)
+  })
+
+  const stampMode = () => run(fresh(), { type: 'toggleNotes' })
 
   it('picks a digit, then each tapped empty cell toggles that note', () => {
     let s = run(stampMode(), { type: 'digit', digit: 4 })

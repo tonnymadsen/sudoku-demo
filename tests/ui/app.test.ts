@@ -18,7 +18,7 @@ beforeEach(async () => {
   document.body.innerHTML = '<div id="app"></div>'
   root = document.querySelector<HTMLElement>('#app')!
   app = mountApp(root, {
-    generate: async () => ({ puzzle: parseGrid(PUZZLE), solution: parseGrid(SOLUTION) }),
+    generate: async (_level) => ({ puzzle: parseGrid(PUZZLE), solution: parseGrid(SOLUTION) }),
   })
   await app.ready
 })
@@ -61,6 +61,7 @@ describe('app', () => {
 
   it('shows pencil marks in notes mode', () => {
     action('notes').click()
+    action('stamp').click() // by-digit is the default; switch it off for direct notes
     expect(action('notes').getAttribute('aria-pressed')).toBe('true')
     cell(2).click()
     digit(1).click()
@@ -113,10 +114,9 @@ describe('app', () => {
 })
 
 describe('digit-first notes', () => {
-  it('is only available in notes mode; pick a digit then tap cells', () => {
-    expect(action('stamp').disabled).toBe(true)
+  it('is on by default; in notes mode pick a digit then tap cells', () => {
+    expect(action('stamp').getAttribute('aria-pressed')).toBe('true')
     action('notes').click()
-    action('stamp').click()
     digit(6).click()
     expect(digit(6).getAttribute('aria-pressed')).toBe('true')
     for (const i of [2, 3, 5]) cell(i).click()
@@ -124,5 +124,38 @@ describe('digit-first notes', () => {
     expect(text(2)).toBe('')
     cell(3).click()
     expect(cell(3).querySelector<HTMLElement>('.notes')!.hidden).toBe(true)
+  })
+})
+
+describe('hints and difficulty', () => {
+  it('Hint highlights a step and shows its explanation; Apply performs it', () => {
+    const hint = () => action('hint')
+    expect(hint().textContent).toBe('Hint')
+    hint().click()
+    expect(hint().textContent).toBe('Apply')
+    expect(root.querySelectorAll('.cell.hint-pattern').length).toBeGreaterThan(0)
+    expect(root.querySelector('.status')!.textContent).toMatch(/single|pair|pointing|reduction/i)
+    const before = app.store.get().values.slice()
+    hint().click()
+    expect(hint().textContent).toBe('Hint')
+    expect(root.querySelectorAll('.cell.hint-pattern')).toHaveLength(0)
+    expect(app.store.get().values).not.toEqual(before)
+  })
+
+  it('asks the generator for the requested level and shows it', async () => {
+    const levels: string[] = []
+    document.body.innerHTML = '<div id="app"></div>'
+    const r = document.querySelector<HTMLElement>('#app')!
+    const a = mountApp(r, {
+      generate: async (level) => {
+        levels.push(level)
+        return { puzzle: parseGrid(PUZZLE), solution: parseGrid(SOLUTION) }
+      },
+    })
+    await a.ready
+    await a.newGame('medium')
+    expect(levels).toEqual(['easy', 'medium'])
+    expect(r.querySelector('.level')!.textContent).toBe('Medium')
+    a.destroy()
   })
 })

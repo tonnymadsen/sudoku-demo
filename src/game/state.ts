@@ -1,9 +1,11 @@
 import { BOX, CELLS, COL, PEERS, ROW, UNITS, isSolved, type Grid } from '../engine'
+import { computeHint, type Hint } from './hint'
 
 /** Copy of the player-editable parts, for undo/redo. */
 export interface Snapshot {
   values: Grid
   notes: Uint16Array
+  elim: Uint16Array
 }
 
 export interface GameState {
@@ -14,12 +16,16 @@ export interface GameState {
   values: Grid
   /** Pencil marks as 9-bit masks (bit d-1 = digit d). Only meaningful on empty cells. */
   notes: Uint16Array
+  /** Candidates ruled out by applied hints (masks). Hints build on these. */
+  elim: Uint16Array
   selected: number | null
   notesMode: boolean
-  /** "Digit first" notes: pick a digit, then tap cells to toggle that note. Needs notesMode. */
+  /** "By digit" notes (default on): pick a digit, then tap cells to toggle that note. Needs notesMode. */
   stamp: boolean
   /** Digit picked for stamping, or null. */
   activeDigit: number | null
+  /** Highlighted hint waiting to be applied by a second request. */
+  hint: Hint | null
   undo: Snapshot[]
   redo: Snapshot[]
   solved: boolean
@@ -37,6 +43,9 @@ export type Action =
   | { type: 'toggleNotes' }
   | { type: 'undo' }
   | { type: 'redo' }
+  /** First request shows a hint, the next one applies it. */
+  | { type: 'hint' }
+  | { type: 'dismissHint' }
 
 export function newGameState(givens: Grid, solution: Grid): GameState {
   return {
@@ -44,24 +53,28 @@ export function newGameState(givens: Grid, solution: Grid): GameState {
     solution: solution.slice(),
     values: givens.slice(),
     notes: new Uint16Array(CELLS),
+    elim: new Uint16Array(CELLS),
     selected: null,
     notesMode: false,
-    stamp: false,
+    stamp: true,
     activeDigit: null,
+    hint: null,
     undo: [],
     redo: [],
     solved: false,
   }
 }
 
-const snapshot = (s: GameState): Snapshot => ({ values: s.values, notes: s.notes })
+const snapshot = (s: GameState): Snapshot => ({ values: s.values, notes: s.notes, elim: s.elim })
 
-/** Apply a board change, recording undo history. Returns `s` itself when nothing changed. */
-function commit(s: GameState, values: Grid, notes: Uint16Array): GameState {
+/** Apply a board change, recording undo history and dropping any pending hint. */
+function commit(s: GameState, values: Grid, notes: Uint16Array, elim: Uint16Array = s.elim): GameState {
   return {
     ...s,
     values,
     notes,
+    elim,
+    hint: null,
     undo: [...s.undo, snapshot(s)],
     redo: [],
     solved: isSolved(values),
@@ -73,11 +86,33 @@ export function stamping(s: GameState): boolean {
   return s.notesMode && s.stamp && s.activeDigit !== null
 }
 
+function applyHint(s: GameState, hint: Hint): GameState {
+  if (hint.kind === 'none') return { ...s, hint: null }
+  const values = s.values.slice()
+  const notes = s.notes.slice()
+  const elim = s.elim.slice()
+  if (hint.kind === 'mistake') {
+    for (const c of hint.cells) values[c] = 0
+    return commit(s, values, notes, elim)
+  }
+  for (const { cell, digit } of hint.step.placements) {
+    const bit = 1 << (digit - 1)
+    values[cell] = digit
+    notes[cell] = 0
+    for (const p of PEERS[cell]!) notes[p]! &= ~bit
+  }
+  for (const { cell, mask } of hint.step.eliminations) {
+    elim[cell]! |= mask
+    notes[cell]! &= ~mask
+  }
+  return commit(s, values, notes, elim)
+}
+
 /** Pure reducer. Returns the same object when an action changes nothing. */
 export function reduce(s: GameState, a: Action): GameState {
   switch (a.type) {
     case 'new':
-      return newGameState(a.givens, a.solution)
+      return { ...newGameState(a.givens, a.solution), stamp: s.stamp }
 
     case 'select':
       return a.cell === s.selected ? s : { ...s, selected: a.cell }
@@ -142,6 +177,7 @@ export function reduce(s: GameState, a: Action): GameState {
       return {
         ...s,
         ...prev,
+        hint: null,
         undo: s.undo.slice(0, -1),
         redo: [...s.redo, snapshot(s)],
         solved: isSolved(prev.values),
@@ -154,11 +190,19 @@ export function reduce(s: GameState, a: Action): GameState {
       return {
         ...s,
         ...next,
+        hint: null,
         undo: [...s.undo, snapshot(s)],
         redo: s.redo.slice(0, -1),
         solved: isSolved(next.values),
       }
     }
+
+    case 'hint':
+      if (s.solved) return s
+      return s.hint ? applyHint(s, s.hint) : { ...s, hint: computeHint(s) }
+
+    case 'dismissHint':
+      return s.hint ? { ...s, hint: null } : s
   }
 }
 

@@ -58,7 +58,6 @@ export function createControls(dispatch: (a: Action) => void): Controls {
     undo.disabled = s.undo.length === 0
     redo.disabled = s.redo.length === 0
     notes.setAttribute('aria-pressed', String(s.notesMode))
-    stamp.disabled = !s.notesMode
     stamp.setAttribute('aria-pressed', String(s.stamp))
     element.classList.toggle('notes-on', s.notesMode)
     const counts = digitCounts(s.values)
