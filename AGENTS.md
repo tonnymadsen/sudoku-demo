@@ -2,7 +2,7 @@
 
 Graphical Sudoku game. Runs in a mobile browser and installs as a PWA. Offline-capable. Repo: `github.com/tonnymadsen/sudoku-demo` (public). Local folder: `Sudoko-demo` (sic).
 
-**Status: M0 (scaffold) done. Next: M1 (engine).** Commands: `npm run dev`, `npm run build` (typecheck + build), `npm run typecheck`, `npm test`, `npm run icons` (regenerates PWA PNGs from `public/icon.svg`; commit the output). Deploy is automatic: push to `main` runs `.github/workflows/deploy.yml` (test, build, publish to Pages) at https://tonnymadsen.github.io/sudoku-demo/. In `index.html` use `%BASE_URL%` for asset paths, never a hard-coded base.
+**Status: M0 (scaffold) and M1 (engine) done. Next: M2 (playable board).** Commands: `npm run dev`, `npm run build` (typecheck + build), `npm run typecheck`, `npm test`, `npm run icons` (regenerates PWA PNGs from `public/icon.svg`; commit the output). Deploy is automatic: push to `main` runs `.github/workflows/deploy.yml` (test, build, publish to Pages) at https://tonnymadsen.github.io/sudoku-demo/. In `index.html` use `%BASE_URL%` for asset paths, never a hard-coded base.
 
 ## Requirements (fixed)
 
@@ -59,17 +59,17 @@ TypeScript + Vite, no UI framework. `vite-plugin-pwa`. Vitest for tests. Grid re
 
 **Generator**:
 1. Build a full grid: randomised backtracking with MRV and shuffled candidate order. Speed-up: fill box 1 with a random permutation first.
-2. Dig holes: visit cells in random order (optionally in symmetric pairs, 180-degree rotation, for aesthetics). Remove a clue, run `countSolutions(limit=2)`; keep the removal only if the result is still unique.
+2. Dig holes: visit cells in random order (optionally in symmetric pairs, 180-degree rotation, for aesthetics). Remove a clue, run `countSolutions(limit=2)`; keep the removal only if the result is still unique. Implemented as `generatePuzzle(rng, { symmetric, minClues })`. Unconstrained output is minimal (avg ~27.5 clues), so easier levels need a higher `minClues` plus grading (M3).
 3. Grade with the logical solver. If the grade != requested difficulty, retry (budgeted, with a time cap).
 4. Expert (and any level too rare to hit live) comes from a **pre-generated bank** shipped in the bundle. Apply validity-preserving shuffles on load: relabel digits, permute rows within bands and bands, same for columns, transpose. Logic and difficulty are unchanged.
 5. Run in a Web Worker; UI shows a short progress state. Seedable PRNG (e.g. mulberry32) so puzzles are reproducible in tests and for the future daily/share feature.
 
-## Layout (grows per milestone; only `src/main.ts`, `src/styles.css` exist so far)
+## Layout (grows per milestone)
 
 ```
 src/
   engine/      grid.ts (units, peers, bit ops), solver.ts, logic/ (one file per technique),
-               grader.ts, generator.ts, bank.ts, rng.ts
+               grader.ts, generator.ts, bank.ts, rng.ts, index.ts (barrel; import the engine via `src/engine`)
   worker/      generate.worker.ts
   game/        state.ts (puzzle, values, notes, history), actions.ts, persistence.ts, stats.ts
   ui/          board, numpad, toolbar, dialogs, theme, a11y
@@ -92,7 +92,7 @@ State is a plain serialisable object with an immutable-style undo stack (action 
 | Milestone | Outcome |
 | --- | --- |
 | M0 (done) | Scaffold Vite + TS + Vitest + PWA plugin; GitHub Actions deploy to Pages; blank installable app live |
-| M1 | Engine: grid, fast solver, uniqueness, generator (no grading yet), tests |
+| M1 (done) | Engine: grid, fast solver, uniqueness, generator (no grading yet), tests. Measured: ~8 ms/puzzle avg (38 ms worst) in Node; 120 ms to solve the adversarial brute-force puzzle |
 | M2 | Playable board: core + number pad + notes + undo/redo + conflicts + win, mobile layout |
 | M3 | Logical solver tier 1-2, grader, difficulty selection, hints with explanations |
 | M4 | Tier 3-4 techniques, Expert bank, timer/pause/stats, autosave, themes, a11y, keyboard |
