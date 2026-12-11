@@ -260,3 +260,31 @@ describe('auto notes', () => {
     expect(cell(0).querySelector<HTMLElement>('.notes')!.hidden).toBe(true) // a given
   })
 })
+
+describe('note highlighting', () => {
+  const highlighted = () =>
+    [...root.querySelectorAll<HTMLElement>('.notes span.hl')].map((n) => ({ cell: n.closest<HTMLElement>('.cell')!.dataset.i, digit: n.textContent }))
+
+  it('selecting a cell with a digit highlights that digit in every cell\'s notes', () => {
+    app.store.dispatch({ type: 'autoNotes' })
+    cell(0).click() // a given 5
+    const hl = highlighted()
+    expect(hl.length).toBeGreaterThan(0)
+    expect(hl.every((h) => h.digit === '5')).toBe(true)
+    // every cell whose notes contain a 5 is highlighted, and no other
+    const expected = [...root.querySelectorAll<HTMLElement>('.notes')].filter((n) => !n.hidden && [...n.children].some((c) => c.textContent === '5')).length
+    expect(hl).toHaveLength(expected)
+  })
+
+  it('picking a digit in by-digit notes mode highlights it; selecting an empty cell highlights nothing', () => {
+    app.store.dispatch({ type: 'autoNotes' })
+    cell(2).click() // empty cell
+    expect(highlighted()).toHaveLength(0)
+    action('notes').click()
+    digit(4).click()
+    expect(highlighted().length).toBeGreaterThan(0)
+    expect(highlighted().every((h) => h.digit === '4')).toBe(true)
+    digit(4).click() // deselect
+    expect(highlighted()).toHaveLength(0)
+  })
+})

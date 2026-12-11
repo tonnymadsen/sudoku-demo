@@ -77,7 +77,13 @@ export function createBoard(onSelect: (cell: number) => void): Board {
       view.value.textContent = v === 0 ? '' : String(v)
       view.notes.hidden = v !== 0 || mask === 0
       if (!view.notes.hidden) {
-        for (let d = 0; d < 9; d++) view.noteDigits[d]!.textContent = mask & (1 << d) ? String(d + 1) : ''
+        for (let d = 0; d < 9; d++) {
+          const note = view.noteDigits[d]!
+          const on = (mask & (1 << d)) !== 0
+          note.textContent = on ? String(d + 1) : ''
+          // The selected (or picked) digit stands out among the notes too.
+          note.classList.toggle('hl', on && d + 1 === selValue)
+        }
       }
       view.button.setAttribute('aria-label', label(i, v, given, mask, conflicts[i] === 1) + (wrong.has(i) ? ', marked wrong' : ''))
       view.button.tabIndex = i === (sel ?? 0) ? 0 : -1
