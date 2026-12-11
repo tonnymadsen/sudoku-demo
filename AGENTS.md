@@ -1,0 +1,122 @@
+# sudoku-demo
+
+Graphical Sudoku game. Runs in a mobile browser and installs as a PWA. Offline-capable. Repo: `github.com/tonnymadsen/sudoku-demo` (public). Local folder: `Sudoko-demo` (sic).
+
+**Status: PLANNING. No code yet.** Next step: milestone M0 (scaffold). Do not start coding without the user saying so.
+
+## Requirements (fixed)
+
+- Mobile-first, touch-first. Portrait layout, on-screen number pad, tap targets >= 44px. Desktop works too (keyboard).
+- Installable PWA: manifest, service worker, offline play. Hosted on GitHub Pages (HTTPS needed for install). Vite `base` = `/sudoku-demo/`.
+- UI: pleasing but no-nonsense. Clean grid, restrained palette, light/dark, no ads/popups/gamification clutter.
+- Puzzles generated on-device (Web Worker), so everything works offline. Difficulty graded by hardest human technique required.
+
+## Stack (decided)
+
+TypeScript + Vite, no UI framework. `vite-plugin-pwa`. Vitest for tests. Grid rendered as DOM/SVG component. Solver, generator, grader are pure TS modules with no DOM access (importable in the worker and in tests).
+
+## v1 scope (decided)
+
+1. **Core**: new game by difficulty, select cell, number pad, erase, undo/redo, conflict highlighting, win detection.
+2. **Pencil marks**: notes mode toggle, auto-remove matching notes when a digit is placed.
+3. **Hints** that name the technique and highlight the cells involved ("Hidden single: 5 in box 3"), not just reveal a digit. Needs the logical solver to record a step trace.
+4. **Check / reveal** solution, mistakes counter.
+5. **Timer**, pause (hides board), best time per difficulty.
+6. **Persistence**: autosave and resume current game, stats history (localStorage or IndexedDB).
+7. **Themes**: light/dark, highlight same digit / row / column / box.
+8. **Desktop keyboard**: arrows, 1-9, backspace/delete, N toggles notes, Ctrl+Z / Ctrl+Y.
+9. **Accessibility**: ARIA labels per cell (row, col, value, notes), colour-blind-safe palette, haptics toggle, respects `prefers-reduced-motion` / `prefers-color-scheme`.
+
+**Backlog (not v1)**: daily puzzle (date-seeded) and shareable seeds, import 81-char puzzle with solver/grader, variants (6x6, Sudoku X, killer), i18n.
+
+## Domain rules
+
+- 9x9 grid, digits 1-9. Each row, column and 3x3 box holds each digit exactly once.
+- A valid puzzle has exactly one solution. Min clues for uniqueness is 17. Clue count is a poor difficulty measure.
+- ~6.67e21 solution grids (5,472,730,538 essentially different under symmetry).
+- Notation: rows A-J (skip I), columns 1-9, boxes 1-9 row-major (SudokuWiki convention). Internally use index `0..80`, `row = i / 9 | 0`, `col = i % 9`, `box = (row / 3 | 0) * 3 + (col / 3 | 0)`.
+- Interchange format: 81-char string, `0` or `.` for empty (e.g. `200070038000006070...`).
+
+## Engine design
+
+**Representation**: `Uint8Array(81)` for values, `Uint16Array(81)` bitmask for candidates (bit `d-1` = digit d possible). 27 units (9 rows, 9 cols, 9 boxes) and 20 peers per cell precomputed once.
+
+**Fast solver (uniqueness / grid fill)**: backtracking with MRV (pick empty cell with fewest candidates), candidates maintained incrementally via bitmasks (update only row/col/box peers of the placed cell). `countSolutions(grid, limit = 2)` stops after 2 solutions; used for uniqueness checks. Optional extra: hidden-single propagation inside search (set-oriented branching, per dlbeer.co.nz) so the branch count tracks human difficulty.
+
+**Logical solver (grader + hints)**: applies named techniques cheapest-first, restarting from the simplest after every successful step. Each step returns `{ technique, placements[], eliminations[], highlightCells[], explanation }`. The ordered trace is the source of hints and of the difficulty grade. Stops when solved or when no technique applies (then the puzzle is "needs guessing" for the implemented set, so it is rejected by the generator).
+
+**Technique ladder (implement in this order)**:
+
+| Tier | Techniques |
+| --- | --- |
+| 1 | Naked single, hidden single |
+| 2 | Pointing pair/triple, box/line reduction, naked pair, hidden pair |
+| 3 | Naked triple, hidden triple, naked/hidden quad, X-Wing, Y-Wing |
+| 4 | Swordfish, XYZ-Wing, simple colouring, unique rectangle (type 1) |
+| 5 (later) | XY-chains, ALS, forcing chains, etc. Not needed for v1. |
+
+**Difficulty grade = hardest tier used in the trace** (proposed mapping, to be confirmed): Easy = tier 1 only; Medium = up to tier 2; Hard = up to tier 3; Expert = tier 4+. Tie-break/score within a level: clues count and number of non-single steps. Alternative scoring model if needed: SudokuWiki weights each technique and scales by candidate density (`F = candidates/727*20`, score = sum, normalised `log5(score)*2`).
+
+**Generator**:
+1. Build a full grid: randomised backtracking with MRV and shuffled candidate order. Speed-up: fill box 1 with a random permutation first.
+2. Dig holes: visit cells in random order (optionally in symmetric pairs, 180-degree rotation, for aesthetics). Remove a clue, run `countSolutions(limit=2)`; keep the removal only if the result is still unique.
+3. Grade with the logical solver. If the grade != requested difficulty, retry (budgeted, with a time cap).
+4. Expert (and any level too rare to hit live) comes from a **pre-generated bank** shipped in the bundle. Apply validity-preserving shuffles on load: relabel digits, permute rows within bands and bands, same for columns, transpose. Logic and difficulty are unchanged.
+5. Run in a Web Worker; UI shows a short progress state. Seedable PRNG (e.g. mulberry32) so puzzles are reproducible in tests and for the future daily/share feature.
+
+## Proposed layout (not created yet)
+
+```
+src/
+  engine/      grid.ts (units, peers, bit ops), solver.ts, logic/ (one file per technique),
+               grader.ts, generator.ts, bank.ts, rng.ts
+  worker/      generate.worker.ts
+  game/        state.ts (puzzle, values, notes, history), actions.ts, persistence.ts, stats.ts
+  ui/          board, numpad, toolbar, dialogs, theme, a11y
+  main.ts, styles.css
+public/        icons, manifest source
+tests/         engine + game logic
+```
+
+State is a plain serialisable object with an immutable-style undo stack (action log). UI subscribes to a tiny store. Persist after every move.
+
+## Testing and verification
+
+- Engine tests (Vitest): known puzzles solve to known solutions; `countSolutions` returns 0/1/2 on crafted cases; every generated puzzle is unique and `grade == requested`; each technique has a fixture puzzle where it is the only way forward; bank shuffles preserve uniqueness and grade.
+- Property check: generated puzzle + logical solver trace replays to the stored solution.
+- UI: verify in a real browser at phone viewport (e.g. 390x844) and desktop; check Lighthouse PWA installability on the deployed Pages URL.
+- Performance targets (to confirm by measurement): Easy/Medium generate in < 1 s on a mid phone; the UI thread never blocks.
+
+## Delivery plan
+
+| Milestone | Outcome |
+| --- | --- |
+| M0 | Scaffold Vite + TS + Vitest + PWA plugin; GitHub Actions deploy to Pages; blank installable app live |
+| M1 | Engine: grid, fast solver, uniqueness, generator (no grading yet), tests |
+| M2 | Playable board: core + number pad + notes + undo/redo + conflicts + win, mobile layout |
+| M3 | Logical solver tier 1-2, grader, difficulty selection, hints with explanations |
+| M4 | Tier 3-4 techniques, Expert bank, timer/pause/stats, autosave, themes, a11y, keyboard |
+| M5 | Polish, offline/PWA audit, icons, docs |
+
+## Conventions
+
+- Reuse existing patterns. One convention per concern.
+- Engine code is pure and deterministic given an RNG seed. No `Math.random()` inside the engine.
+- Keep this file current: record decisions, changed scope and gotchas here as they happen.
+- Commit small, one concern per commit.
+
+## Open questions
+
+- Confirm difficulty-level names and tier mapping above.
+- Pre-generated bank size for Expert (suggest ~200 puzzles) and whether to also bank Hard.
+- Exact visual design (palette, fonts). Direction given: pleasing, no-nonsense.
+- Hint UX: one-tap hint that highlights, second tap that applies? Cost (e.g. counted in stats) or free?
+
+## Sources
+
+- Rules/history/maths: https://en.wikipedia.org/wiki/Sudoku
+- Algorithms (backtracking, CSP, exact cover / Dancing Links): https://en.wikipedia.org/wiki/Sudoku_solving_algorithms
+- Technique catalogue and difficulty tiers: https://www.sudokuwiki.org/Strategy_Families
+- Grading by technique weight and candidate density: https://www.sudokuwiki.org/Grading_Puzzles
+- Fast generation, MRV solver, branch-difficulty score: https://dlbeer.co.nz/articles/sudoku.html
+- Generate-then-dig, uniqueness check, technique-based rating, banked hard puzzles: https://minimalist-games.com/blog/how-sudoku-puzzles-are-generated
