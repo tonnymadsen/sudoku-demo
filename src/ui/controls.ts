@@ -40,7 +40,7 @@ export function createControls(dispatch: (a: Action) => void): Controls {
   const stamp = button('By digit', 'btn toggle', {
     'data-action': 'stamp',
     'aria-pressed': 'false',
-    title: 'In notes mode: pick a digit, then tap cells to toggle that note',
+    title: 'Pick a digit, then tap cells to place it (or its note, in Notes mode)',
   }, 'grid')
   toolbar.append(undo, redo, notes, stamp)
 

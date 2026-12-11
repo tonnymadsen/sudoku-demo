@@ -5,9 +5,11 @@ import { digitCounts, findConflicts, newGameState, reduce, type Action, type Gam
 const PUZZLE = '530070000600195000098000060800060003400803001700020006060000280000419005000080079'
 const SOLUTION = '534678912672195348198342567859761423426853791713924856961537284287419635345286179'
 
-const fresh = () => newGameState(parseGrid(PUZZLE), parseGrid(SOLUTION))
+const defaults = () => newGameState(parseGrid(PUZZLE), parseGrid(SOLUTION)) // "by digit" on, as the app starts
+/** Cell-first entry: "by digit" off, so select + digit places the digit directly. */
+const fresh = () => ({ ...defaults(), stamp: false })
 const run = (s: GameState, ...actions: Action[]) => actions.reduce(reduce, s)
-const PLAIN_NOTES: Action[] = [{ type: 'toggleNotes' }, { type: 'toggleStamp' }] // notes mode with "by digit" off
+const PLAIN_NOTES: Action[] = [{ type: 'toggleNotes' }] // notes mode, cell-first
 const put = (cell: number, digit: number): Action[] => [
   { type: 'select', cell },
   { type: 'digit', digit },
@@ -136,12 +138,12 @@ describe('helpers', () => {
 
 describe('digit-first notes (stamp)', () => {
   it('is on by default and survives a new game', () => {
-    expect(fresh().stamp).toBe(true)
-    const off = run(fresh(), { type: 'toggleStamp' })
+    expect(defaults().stamp).toBe(true)
+    const off = run(defaults(), { type: 'toggleStamp' })
     expect(reduce(off, { type: 'new', givens: off.givens, solution: off.solution }).stamp).toBe(false)
   })
 
-  const stampMode = () => run(fresh(), { type: 'toggleNotes' })
+  const stampMode = () => run(defaults(), { type: 'toggleNotes' }) // notes + by digit
 
   it('picks a digit, then each tapped empty cell toggles that note', () => {
     let s = run(stampMode(), { type: 'digit', digit: 4 })
@@ -173,11 +175,55 @@ describe('digit-first notes (stamp)', () => {
     expect(plain.undo).toHaveLength(0)
   })
 
-  it('does nothing special when notes mode is off, and turning notes off clears the pick', () => {
+  it('turning notes off clears the pick; with by-digit off, digits go straight into the selected cell', () => {
     let s = run(stampMode(), { type: 'digit', digit: 4 }, { type: 'toggleNotes' })
     expect(s.activeDigit).toBeNull()
-    s = run(s, ...put(2, 7))
+    s = run(s, { type: 'toggleStamp' }, ...put(2, 7))
     expect(s.values[2]).toBe(7)
+  })
+
+  describe('placing digits with notes off', () => {
+    const picked = (d: number) => run(defaults(), { type: 'digit', digit: d })
+
+    it('picking changes nothing; each tapped empty cell then receives the digit, and tapping it again removes it', () => {
+      let s = picked(4)
+      expect(s.values).toEqual(defaults().values)
+      expect(s.undo).toHaveLength(0)
+      s = run(s, { type: 'tap', cell: 2 })
+      expect(s.values[2]).toBe(4)
+      expect(s.selected).toBe(2)
+      expect(s.mistakes).toBe(0)
+      s = run(s, { type: 'tap', cell: 2 })
+      expect(s.values[2]).toBe(0)
+      expect(s.undo).toHaveLength(2)
+      expect(run(s, { type: 'undo' }).values[2]).toBe(4)
+    })
+
+    it('skips givens, counts wrong digits, and overwrites the player\'s own digit', () => {
+      let s = run(picked(4), { type: 'tap', cell: 0 })
+      expect(s.values[0]).toBe(5)
+      expect(s.undo).toHaveLength(0)
+      s = run(picked(1), { type: 'tap', cell: 2 }) // solution is 4
+      expect(s.values[2]).toBe(1)
+      expect(s.mistakes).toBe(1)
+      s = run(s, { type: 'digit', digit: 1 }, { type: 'digit', digit: 4 }, { type: 'tap', cell: 2 })
+      expect(s.values[2]).toBe(4)
+    })
+
+    it('clears the digit from peer notes, like entering it cell-first', () => {
+      let s = run(defaults(), { type: 'autoNotes' })
+      const bit = 1 << 3
+      const peers = [...Array(81).keys()].filter((c) => c !== 2 && s.notes[c]! & bit && (c < 9 || c % 9 === 2 || (c < 27 && c % 9 < 3)))
+      expect(peers.length).toBeGreaterThan(0)
+      s = run(s, { type: 'digit', digit: 4 }, { type: 'tap', cell: 2 })
+      for (const c of peers) expect(s.notes[c]! & bit).toBe(0)
+      expect(s.notes[2]).toBe(0)
+    })
+
+    it('a paused game ignores taps', () => {
+      const s = run(picked(4), { type: 'pause' })
+      expect(run(s, { type: 'tap', cell: 2 })).toBe(s)
+    })
   })
 })
 

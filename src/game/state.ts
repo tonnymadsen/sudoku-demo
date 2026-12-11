@@ -20,7 +20,7 @@ export interface GameState {
   elim: Uint16Array
   selected: number | null
   notesMode: boolean
-  /** "By digit" notes (default on): pick a digit, then tap cells to toggle that note. Needs notesMode. */
+  /** "By digit" (default on): pick a digit, then tap cells to place it (or toggle its note in notes mode). */
   stamp: boolean
   /** Digit picked for stamping, or null. */
   activeDigit: number | null
@@ -108,9 +108,21 @@ function commit(s: GameState, values: Grid, notes: Uint16Array, elim: Uint16Arra
   }
 }
 
-/** True when cell taps toggle the active digit's note. */
+/** True when cell taps apply the picked digit (as a digit, or as a note in notes mode). */
 export function stamping(s: GameState): boolean {
-  return s.notesMode && s.stamp && s.activeDigit !== null
+  return s.stamp && s.activeDigit !== null
+}
+
+/** Put a digit in a cell: clears its notes and the digit from peer notes, counts a mistake if wrong. */
+function placeDigit(s: GameState, cell: number, digit: number): GameState {
+  const bit = 1 << (digit - 1)
+  const values = s.values.slice()
+  const notes = s.notes.slice()
+  values[cell] = digit
+  notes[cell] = 0
+  for (const p of PEERS[cell]!) notes[p]! &= ~bit
+  const next = commit(s, values, notes)
+  return digit === s.solution[cell] ? next : { ...next, mistakes: s.mistakes + 1 }
 }
 
 function applyHint(s: GameState, hint: Hint): GameState {
@@ -183,10 +195,22 @@ export function reduce(s: GameState, a: Action): GameState {
 
     case 'tap': {
       const picked = a.cell !== s.selected ? { ...s, selected: a.cell } : s
-      if (!stamping(s) || s.solved || s.givens[a.cell] !== 0 || s.values[a.cell] !== 0) return picked
-      const notes = s.notes.slice()
-      notes[a.cell]! ^= 1 << (s.activeDigit! - 1)
-      return { ...commit(s, s.values, notes), selected: a.cell }
+      const cell = a.cell
+      if (!stamping(s) || s.solved || s.givens[cell] !== 0) return picked
+      const digit = s.activeDigit!
+      if (s.notesMode) {
+        if (s.values[cell] !== 0) return picked
+        const notes = s.notes.slice()
+        notes[cell]! ^= 1 << (digit - 1)
+        return { ...commit(s, s.values, notes), selected: cell }
+      }
+      if (s.values[cell] === digit) {
+        // Tapping a cell that already has the picked digit takes it back out.
+        const values = s.values.slice()
+        values[cell] = 0
+        return { ...commit(s, values, s.notes.slice()), selected: cell }
+      }
+      return { ...placeDigit(s, cell, digit), selected: cell }
     }
 
     case 'toggleStamp':
@@ -204,7 +228,7 @@ export function reduce(s: GameState, a: Action): GameState {
       return { ...s, notesMode: !s.notesMode, activeDigit: null }
 
     case 'digit': {
-      if (s.notesMode && s.stamp) return { ...s, activeDigit: s.activeDigit === a.digit ? null : a.digit }
+      if (s.stamp) return { ...s, activeDigit: s.activeDigit === a.digit ? null : a.digit }
       const cell = s.selected
       if (s.solved || cell === null || s.givens[cell] !== 0) return s
       const bit = 1 << (a.digit - 1)
@@ -215,13 +239,7 @@ export function reduce(s: GameState, a: Action): GameState {
         return commit(s, s.values, notes)
       }
       if (s.values[cell] === a.digit) return s
-      const values = s.values.slice()
-      const notes = s.notes.slice()
-      values[cell] = a.digit
-      notes[cell] = 0
-      for (const p of PEERS[cell]!) notes[p]! &= ~bit
-      const next = commit(s, values, notes)
-      return a.digit === s.solution[cell] ? next : { ...next, mistakes: s.mistakes + 1 }
+      return placeDigit(s, cell, a.digit)
     }
 
     case 'erase': {

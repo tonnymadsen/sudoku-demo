@@ -69,6 +69,8 @@ export function createBoard(onSelect: (cell: number) => void): Board {
       cl.toggle('selected', sel === i)
       cl.toggle('peer', sel !== null && sel !== i && sharesUnit(i, sel))
       cl.toggle('same', selValue !== 0 && v === selValue && sel !== i)
+      // Cells that carry the highlighted digit only as a pencil mark get the same tint.
+      cl.toggle('note-hit', selValue !== 0 && v === 0 && (mask & (1 << (selValue - 1))) !== 0)
       cl.toggle('conflict', conflicts[i] === 1)
       cl.toggle('wrong', wrong.has(i))
       cl.toggle('hint-region', hintRegion.has(i))

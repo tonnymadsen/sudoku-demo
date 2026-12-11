@@ -173,7 +173,8 @@ h1 {
 .cell.peer {
   background: var(--peer);
 }
-.cell.same {
+.cell.same,
+.cell.note-hit {
   background: var(--same);
 }
 .cell.hint-region {
@@ -304,6 +305,7 @@ h1 {
   font-size: 1.35rem;
   padding: 0;
 }
+.controls .pad .digit[aria-pressed='true'],
 .controls.notes-on .pad .digit[aria-pressed='true'] {
   background: var(--accent);
   border-color: var(--accent);

@@ -6,7 +6,7 @@ import { newGameState, reduce, type Action, type GameState } from '../../src/gam
 const PUZZLE = '530070000600195000098000060800060003400803001700020006060000280000419005000080079'
 const SOLUTION = '534678912672195348198342567859761423426853791713924856961537284287419635345286179'
 
-const fresh = () => newGameState(parseGrid(PUZZLE), parseGrid(SOLUTION))
+const fresh = () => ({ ...newGameState(parseGrid(PUZZLE), parseGrid(SOLUTION)), stamp: false })
 const run = (s: GameState, ...actions: Action[]) => actions.reduce(reduce, s)
 
 /** Ask for hints and apply each, until solved. Returns the number of hint requests applied. */

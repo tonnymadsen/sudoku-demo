@@ -22,6 +22,7 @@ beforeEach(async () => {
     storage: null,
   })
   await app.ready
+  action('stamp').click() // most tests use cell-first entry; "by digit" is on at start
 })
 
 afterEach(() => app.destroy())
@@ -62,7 +63,6 @@ describe('app', () => {
 
   it('shows pencil marks in notes mode', () => {
     action('notes').click()
-    action('stamp').click() // by-digit is the default; switch it off for direct notes
     expect(action('notes').getAttribute('aria-pressed')).toBe('true')
     cell(2).click()
     digit(1).click()
@@ -115,7 +115,8 @@ describe('app', () => {
 })
 
 describe('digit-first notes', () => {
-  it('is on by default; in notes mode pick a digit then tap cells', () => {
+  it('in notes mode: pick a digit then tap cells', () => {
+    action('stamp').click() // turn "by digit" back on
     expect(action('stamp').getAttribute('aria-pressed')).toBe('true')
     action('notes').click()
     digit(6).click()
@@ -202,8 +203,9 @@ describe('clock, pause and saved games', () => {
     const r1 = document.querySelector<HTMLElement>('#app')!
     const first = mountApp(r1, { generate: countingGen as never, storage })
     await first.ready
-    r1.querySelector<HTMLButtonElement>('.cell[data-i="2"]')!.click()
+    // by digit is on at start: pick the digit, then tap the cell
     r1.querySelector<HTMLButtonElement>('[data-digit="4"]')!.click()
+    r1.querySelector<HTMLButtonElement>('.cell[data-i="2"]')!.click()
     first.destroy()
 
     document.body.innerHTML = '<div id="app"></div>'
@@ -222,6 +224,7 @@ describe('clock, pause and saved games', () => {
     const r = document.querySelector<HTMLElement>('#app')!
     const a = mountApp(r, { generate: gen as never, storage })
     await a.ready
+    r.querySelector<HTMLButtonElement>('[data-action="stamp"]')!.click() // cell-first entry
     for (let i = 0; i < 81; i++) {
       if (PUZZLE[i] === '0') {
         r.querySelector<HTMLButtonElement>(`.cell[data-i="${i}"]`)!.click()
@@ -280,11 +283,42 @@ describe('note highlighting', () => {
     app.store.dispatch({ type: 'autoNotes' })
     cell(2).click() // empty cell
     expect(highlighted()).toHaveLength(0)
+    action('stamp').click()
     action('notes').click()
     digit(4).click()
     expect(highlighted().length).toBeGreaterThan(0)
     expect(highlighted().every((h) => h.digit === '4')).toBe(true)
     digit(4).click() // deselect
     expect(highlighted()).toHaveLength(0)
+  })
+})
+
+describe('by digit without notes', () => {
+  beforeEach(() => action('stamp').click()) // back on (the outer beforeEach switched it off)
+
+  it('pick a digit, then tap every cell where it goes', () => {
+    digit(4).click()
+    expect(digit(4).getAttribute('aria-pressed')).toBe('true')
+    expect(text(2)).toBe('')
+    cell(2).click()
+    expect(text(2)).toBe('4')
+    for (const i of [11, 15]) cell(i).click() // more cells, same digit
+    expect(text(11)).toBe('4')
+    expect(text(15)).toBe('4')
+    cell(2).click() // tapping a cell that has it removes it
+    expect(text(2)).toBe('')
+    cell(0).click() // a given is never changed
+    expect(text(0)).toBe('5')
+  })
+
+  it('tints cells that hold the picked digit only as a note, and the digit stays highlighted there', () => {
+    app.store.dispatch({ type: 'autoNotes' })
+    digit(4).click()
+    const tinted = [...root.querySelectorAll('.cell.note-hit')]
+    expect(tinted.length).toBeGreaterThan(0)
+    for (const c of tinted) expect(c.querySelector('.notes span.hl')?.textContent).toBe('4')
+    // placing a 4 removes the tint from its peers' notes
+    cell(2).click()
+    expect(root.querySelector('.cell[data-i="2"]')!.classList.contains('note-hit')).toBe(false)
   })
 })

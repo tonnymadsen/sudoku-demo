@@ -21,10 +21,10 @@ const run = (s: GameState, ...actions: Action[]) => actions.reduce(reduce, s)
 const played = () =>
   run(
     newGameState(parseGrid(PUZZLE), parseGrid(SOLUTION)),
+    { type: 'toggleStamp' }, // cell-first entry
     { type: 'select', cell: 2 },
     { type: 'digit', digit: 4 },
     { type: 'toggleNotes' },
-    { type: 'toggleStamp' },
     { type: 'select', cell: 3 },
     { type: 'digit', digit: 6 },
     { type: 'tick', ms: 1500 },
@@ -74,7 +74,7 @@ describe('saved games', () => {
 
   it('caps the stored undo history', () => {
     let s = newGameState(parseGrid(PUZZLE), parseGrid(SOLUTION))
-    s = run(s, { type: 'select', cell: 2 })
+    s = run(s, { type: 'toggleStamp' }, { type: 'select', cell: 2 })
     for (let i = 0; i < 150; i++) s = run(s, { type: 'digit', digit: (i % 2) + 1 })
     expect(s.undo.length).toBe(150)
     expect(serializeGame(s, 'easy').undo).toHaveLength(100)
