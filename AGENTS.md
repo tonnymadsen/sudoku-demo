@@ -2,7 +2,7 @@
 
 Graphical Sudoku game. Runs in a mobile browser and installs as a PWA. Offline-capable. Repo: `github.com/tonnymadsen/sudoku-demo` (public). Local folder: `Sudoko-demo` (sic).
 
-**Status: PLANNING. No code yet.** Next step: milestone M0 (scaffold). Do not start coding without the user saying so.
+**Status: M0 (scaffold) done. Next: M1 (engine).** Commands: `npm run dev`, `npm run build` (typecheck + build), `npm run typecheck`, `npm test`, `npm run icons` (regenerates PWA PNGs from `public/icon.svg`; commit the output). Deploy is automatic: push to `main` runs `.github/workflows/deploy.yml` (test, build, publish to Pages) at https://tonnymadsen.github.io/sudoku-demo/. In `index.html` use `%BASE_URL%` for asset paths, never a hard-coded base.
 
 ## Requirements (fixed)
 
@@ -19,7 +19,7 @@ TypeScript + Vite, no UI framework. `vite-plugin-pwa`. Vitest for tests. Grid re
 
 1. **Core**: new game by difficulty, select cell, number pad, erase, undo/redo, conflict highlighting, win detection.
 2. **Pencil marks**: notes mode toggle, auto-remove matching notes when a digit is placed.
-3. **Hints** that name the technique and highlight the cells involved ("Hidden single: 5 in box 3"), not just reveal a digit. Needs the logical solver to record a step trace.
+3. **Hints** that name the technique and highlight the cells involved ("Hidden single: 5 in box 3"), not just reveal a digit. One tap highlights the step, a second tap applies it. Hints are free (not counted against stats). Needs the logical solver to record a step trace.
 4. **Check / reveal** solution, mistakes counter.
 5. **Timer**, pause (hides board), best time per difficulty.
 6. **Persistence**: autosave and resume current game, stats history (localStorage or IndexedDB).
@@ -55,7 +55,7 @@ TypeScript + Vite, no UI framework. `vite-plugin-pwa`. Vitest for tests. Grid re
 | 4 | Swordfish, XYZ-Wing, simple colouring, unique rectangle (type 1) |
 | 5 (later) | XY-chains, ALS, forcing chains, etc. Not needed for v1. |
 
-**Difficulty grade = hardest tier used in the trace** (proposed mapping, to be confirmed): Easy = tier 1 only; Medium = up to tier 2; Hard = up to tier 3; Expert = tier 4+. Tie-break/score within a level: clues count and number of non-single steps. Alternative scoring model if needed: SudokuWiki weights each technique and scales by candidate density (`F = candidates/727*20`, score = sum, normalised `log5(score)*2`).
+**Difficulty levels (decided): Easy, Medium, Hard, Expert.** Grade = hardest tier used in the trace: Easy = tier 1 only; Medium = up to tier 2; Hard = up to tier 3; Expert = tier 4+. Tie-break/score within a level: clue count and number of non-single steps. Alternative scoring model if needed: SudokuWiki weights each technique and scales by candidate density (`F = candidates/727*20`, score = sum, normalised `log5(score)*2`).
 
 **Generator**:
 1. Build a full grid: randomised backtracking with MRV and shuffled candidate order. Speed-up: fill box 1 with a random permutation first.
@@ -64,7 +64,7 @@ TypeScript + Vite, no UI framework. `vite-plugin-pwa`. Vitest for tests. Grid re
 4. Expert (and any level too rare to hit live) comes from a **pre-generated bank** shipped in the bundle. Apply validity-preserving shuffles on load: relabel digits, permute rows within bands and bands, same for columns, transpose. Logic and difficulty are unchanged.
 5. Run in a Web Worker; UI shows a short progress state. Seedable PRNG (e.g. mulberry32) so puzzles are reproducible in tests and for the future daily/share feature.
 
-## Proposed layout (not created yet)
+## Layout (grows per milestone; only `src/main.ts`, `src/styles.css` exist so far)
 
 ```
 src/
@@ -91,7 +91,7 @@ State is a plain serialisable object with an immutable-style undo stack (action 
 
 | Milestone | Outcome |
 | --- | --- |
-| M0 | Scaffold Vite + TS + Vitest + PWA plugin; GitHub Actions deploy to Pages; blank installable app live |
+| M0 (done) | Scaffold Vite + TS + Vitest + PWA plugin; GitHub Actions deploy to Pages; blank installable app live |
 | M1 | Engine: grid, fast solver, uniqueness, generator (no grading yet), tests |
 | M2 | Playable board: core + number pad + notes + undo/redo + conflicts + win, mobile layout |
 | M3 | Logical solver tier 1-2, grader, difficulty selection, hints with explanations |
@@ -107,10 +107,8 @@ State is a plain serialisable object with an immutable-style undo stack (action 
 
 ## Open questions
 
-- Confirm difficulty-level names and tier mapping above.
-- Pre-generated bank size for Expert (suggest ~200 puzzles) and whether to also bank Hard.
-- Exact visual design (palette, fonts). Direction given: pleasing, no-nonsense.
-- Hint UX: one-tap hint that highlights, second tap that applies? Cost (e.g. counted in stats) or free?
+- Pre-generated Expert bank size (suggest ~200 puzzles; Expert is banked, decided) and whether to also bank Hard.
+- Exact visual design (palette, fonts). Direction given: pleasing, no-nonsense. Propose a palette at M2.
 
 ## Sources
 
