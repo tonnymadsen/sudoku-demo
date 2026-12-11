@@ -209,7 +209,8 @@ h1 {
   position: absolute;
   inset: 2px;
   display: grid;
-  grid-template: repeat(3, 1fr) / repeat(3, 1fr);
+  /* minmax(0, ...) keeps the nine slots equal and inside the cell whatever the font size */
+  grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr));
   place-items: center;
   font-size: calc(var(--cell) * 0.3);
   font-weight: 500;
@@ -218,9 +219,10 @@ h1 {
 .notes span {
   display: grid;
   place-items: center;
-  width: 1.1em;
-  height: 1.1em;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
+  line-height: 1;
 }
 .notes span.hl {
   background: var(--accent);
